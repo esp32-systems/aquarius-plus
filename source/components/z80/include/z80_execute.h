@@ -35,6 +35,7 @@
 
 extern const uint8_t z80SZ[256];                                                    // S, Z, X and Y for a result
 extern const uint8_t z80SZP[256];                                                   // and parity
+extern const uint8_t z80Inc[256],z80Dec[256];                                       // All but C, for INC and DEC
 
 #define A   (s->a)
 #define F   (s->f)
@@ -159,34 +160,44 @@ INLINE uint16_t Z_POP(Z80LOCAL *s) { uint16_t v = READ16(SP);SP += 2;return v; }
 //
 // *******************************************************************************************
 
+//
+//      a ^ b ^ result is the carry into each bit : into bit 4 is H, and there is an overflow if those
+//      into bits 7 and 8 differ, which adding $80 leaves in bit 8.
+//
+#define OVERFLOW(c)     ((((c) + 0x80) >> 6) & FP)
+
 INLINE void Z_ADD8(Z80LOCAL *s,uint8_t v) {
     unsigned r = A + v;
-    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | ((A ^ v ^ r) & FH) | (((A ^ ~v) & (A ^ r) & 0x80) >> 5);
+    unsigned c = A ^ v ^ r;
+    F = z80SZ[r & 0xFF] | (r >> 8) | (c & FH) | OVERFLOW(c);
     A = r;
 }
 
 INLINE void Z_ADC8(Z80LOCAL *s,uint8_t v) {
     unsigned r = A + v + (F & FC);
-    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | ((A ^ v ^ r) & FH) | (((A ^ ~v) & (A ^ r) & 0x80) >> 5);
+    unsigned c = A ^ v ^ r;
+    F = z80SZ[r & 0xFF] | (r >> 8) | (c & FH) | OVERFLOW(c);
     A = r;
 }
 
 INLINE void Z_SUB8(Z80LOCAL *s,uint8_t v) {
     unsigned r = A - v;
-    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | FN | ((A ^ v ^ r) & FH) | (((A ^ v) & (A ^ r) & 0x80) >> 5);
+    unsigned c = A ^ v ^ r;
+    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | FN | (c & FH) | OVERFLOW(c);
     A = r;
 }
 
 INLINE void Z_SBC8(Z80LOCAL *s,uint8_t v) {
     unsigned r = A - v - (F & FC);
-    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | FN | ((A ^ v ^ r) & FH) | (((A ^ v) & (A ^ r) & 0x80) >> 5);
+    unsigned c = A ^ v ^ r;
+    F = z80SZ[r & 0xFF] | ((r >> 8) & FC) | FN | (c & FH) | OVERFLOW(c);
     A = r;
 }
 
 INLINE void Z_CP8(Z80LOCAL *s,uint8_t v) {                                          // X and Y from the operand
     unsigned r = A - v;
-    F = (z80SZ[r & 0xFF] & (FS | FZ)) | (v & (FX | FY)) | ((r >> 8) & FC) | FN | ((A ^ v ^ r) & FH) |
-                                                            (((A ^ v) & (A ^ r) & 0x80) >> 5);
+    unsigned c = A ^ v ^ r;
+    F = (z80SZ[r & 0xFF] & (FS | FZ)) | (v & (FX | FY)) | ((r >> 8) & FC) | FN | (c & FH) | OVERFLOW(c);
 }
 
 INLINE void Z_AND8(Z80LOCAL *s,uint8_t v) { A &= v;F = z80SZP[A] | FH; }
@@ -195,13 +206,13 @@ INLINE void Z_OR8(Z80LOCAL *s,uint8_t v) { A |= v;F = z80SZP[A]; }
 
 INLINE uint8_t Z_INC8(Z80LOCAL *s,uint8_t v) {
     uint8_t r = v + 1;
-    F = (F & FC) | z80SZ[r] | ((r & 0x0F) == 0 ? FH : 0) | (v == 0x7F ? FP : 0);
+    F = (F & FC) | z80Inc[r];
     return r;
 }
 
 INLINE uint8_t Z_DEC8(Z80LOCAL *s,uint8_t v) {
     uint8_t r = v - 1;
-    F = (F & FC) | FN | z80SZ[r] | ((v & 0x0F) == 0 ? FH : 0) | (v == 0x80 ? FP : 0);
+    F = (F & FC) | z80Dec[r];
     return r;
 }
 
@@ -590,3 +601,4 @@ int Z80ExecuteInstructions(int cyclesWanted) {
 #undef INLINE
 #undef OP
 #undef NEXT
+#undef OVERFLOW

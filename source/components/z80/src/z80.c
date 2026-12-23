@@ -17,7 +17,7 @@ Z80STATE z80;
 
 //
 //      S, Z, X, Y (bits 7, 6, 5, 3) of a result ; and the same with parity (bit 2, set if
-//      the number of bits set is even). Made at compile time, so they are in flash.
+//      the number of bits set is even). Made at compile time, so they are constants.
 //
 #define _SZ(n)      (((n) & 0xA8) | ((n) == 0 ? 0x40 : 0))
 #define _PAR(n)     ((((n) ^ ((n) >> 1) ^ ((n) >> 2) ^ ((n) >> 3) ^ ((n) >> 4) ^ ((n) >> 5) ^ ((n) >> 6) ^ ((n) >> 7)) & 1) ? 0 : 0x04)
@@ -29,6 +29,15 @@ Z80STATE z80;
 
 const uint8_t z80SZ[256] = { _R256(_SZ) };
 const uint8_t z80SZP[256] = { _R256(_SZP) };
+
+//
+//      The flags for INC and DEC, but C, by the result.
+//
+#define _INC(n)     (_SZ(n) | (((n) & 15) == 0 ? 0x10 : 0) | ((n) == 0x80 ? 0x04 : 0))
+#define _DEC(n)     (_SZ(n) | (((n) & 15) == 15 ? 0x10 : 0) | ((n) == 0x7F ? 0x04 : 0) | 0x02)
+
+const uint8_t z80Inc[256] = { _R256(_INC) };
+const uint8_t z80Dec[256] = { _R256(_DEC) };
 
 /**
  * @brief      Reset the Z80 : PC, I, R and the interrupt state are cleared ; the other

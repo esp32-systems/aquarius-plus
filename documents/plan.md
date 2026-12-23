@@ -362,7 +362,7 @@ Try to make the Z80 faster, once everything works. ZEXALL and the machine's test
 - [ ] Where the time goes, measured.
 - [ ] Reading instructions and memory.
 - [x] The commonest instructions, and how they are chosen.
-- [ ] The flags.
+- [x] The flags.
 - [ ] The frame loop around the Z80 : lines, interrupts and counting cycles.
 - [ ] **Done when** the speed before and after is in `limits.md`, and nothing more that is worth it is left.
 
