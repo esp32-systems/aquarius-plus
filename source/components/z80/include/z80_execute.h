@@ -388,7 +388,7 @@ INLINE int Z_OTDR(Z80LOCAL *s) { _OUTBlock(-1);REPEAT(B != 0); }
 //      guesses where a jump goes by where it is, so it is right more often than with one for all.
 //
 #define OP(n)   op_##n: case n:
-#define NEXT    { if (cycles >= s->limit) goto stopped; s->r++;opcode = FETCH(PC++);goto *labels[opcode]; }
+#define NEXT    { if (cycles >= s->limit) goto stopped; s->r++;opcode = FETCH(PC++);goto *where[opcode]; }
 
 // *******************************************************************************************
 //
@@ -439,6 +439,8 @@ int Z80ExecuteInstructions(int cyclesWanted) {
     static const void *const labels[256] = {
         #include "../src/z80_labels.h"
     };
+    const void *const *where = labels;
+    __asm__("" : "+r"(where));                                                      // (Kept in a register, not made each time.)
     while (cycles < cyclesWanted) {
         if (z80.irq | z80.nmi) cycles += _Z80Interrupt(s);
         s->limit = cyclesWanted;

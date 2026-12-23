@@ -129,8 +129,16 @@ static void _SetAllBanks(void) {
     for (int i = 0;i < 4;i++) _SetBank(i);
 }
 
+//
+//      The pointer for an address's block. Done in 32 bits, as with 16 the compiler makes sure of them
+//      again half way, which is two instructions more on the board for every byte read.
+//
+#define BLOCKOF(table,address) \
+    (*(uint8_t **)((uint8_t *)(table) + (((uint32_t)(address) >> 10) * sizeof(uint8_t *))))
+
 static inline __attribute__((always_inline)) uint8_t _Read(uint16_t address) {
-    return readBlocks[address / BLOCK][address];
+    uint32_t a = address;
+    return BLOCKOF(readBlocks,a)[a];
 }
 
 /**
@@ -148,8 +156,9 @@ static void KEEPINRAM(_WriteVideo)(uint16_t address,uint8_t data) {
 }
 
 static inline __attribute__((always_inline)) void _Write(uint16_t address,uint8_t data) {
-    uint8_t *block = writeBlocks[address / BLOCK];
-    if (__builtin_expect(block != NULL,1)) block[address] = data; else _WriteVideo(address,data);
+    uint32_t a = address;
+    uint8_t *block = BLOCKOF(writeBlocks,a);
+    if (__builtin_expect(block != NULL,1)) block[a] = data; else _WriteVideo(address,data);
 }
 
 uint8_t AQReadMemory(uint16_t address) { return _Read(address); }

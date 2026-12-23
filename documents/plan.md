@@ -360,7 +360,7 @@ Try to make the Z80 faster, once everything works. ZEXALL and the machine's test
 
 - [x] A benchmark for the Z80 alone : arithmetic, memory, block moves, calls, and ports, at flat out.
 - [ ] Where the time goes, measured.
-- [ ] Reading instructions and memory.
+- [x] Reading instructions and memory.
 - [x] The commonest instructions, and how they are chosen.
 - [x] The flags.
 - [ ] The frame loop around the Z80 : lines, interrupts and counting cycles.
