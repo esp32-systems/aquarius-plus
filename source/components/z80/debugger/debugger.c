@@ -35,6 +35,9 @@
 #include "z80_debugger.h"
 #include "debugger_local.h"
 
+#define KEY_CALLS   (64)                                                            // Running, the keys are checked every so many
+                                                                                    // calls : a few times a frame.
+
 DEBUGGERSTATE dbg = {
     .running = true,
     .page = -1,
@@ -251,7 +254,8 @@ int DBGExecute(int cycles) {
         _SetBreaks(true);
         if (startStopped) _Stop();
     }
-    _Keys();
+    static int calls = 0;
+    if (!dbg.running || ++calls >= KEY_CALLS) { calls = 0;_Keys(); }                // (It looks at every key : not each time.)
     int done = 0;
     while (true) {
         if (resetRequest) {                                                         // F1
