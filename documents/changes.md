@@ -4,6 +4,10 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 12 : compatibility
+
+- The demos, games, cartridges, DevStudio and CP/M from the Aquarius+'s SD card were run on the PC, and a selection of them on the board. Nothing in the emulator needed changing.
+
 ### Phase 11 : speed on the board
 
 - `source/tests/speed/speed.py` plays real programs, and measures them at each speed. All of them hold 60 frames a second, at the normal speed and at 7.16MHz.

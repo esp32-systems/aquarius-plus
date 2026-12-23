@@ -335,10 +335,11 @@ Run what is on the Aquarius+'s SD card, with screenshots, on the PC, then a sele
 - [x] Original cartridge (`.rom`) : Asterion
 - [x] Original cartridge (`.rom`) : Turmoil 2022
 - [x] Original cartridge (`.rom`) : Arabic
-- [ ] The 64K cartridge ROMs : all four pages (16 to 19) are right, and each one there is starts and runs.
-- [ ] Aquarius DevStudio
+- [x] The 64K cartridge ROMs : all four pages (16 to 19) are right. (Tested with one made for it, `menu.py`'s `cartridges`.)
+- [ ] A real 64K cartridge starts and runs. (There are none on the SD card, or in `/aux/claude` : one is needed.)
+- [x] Aquarius DevStudio
 - [x] CP/M, with Turbo Pascal and Zork
-- [ ] On the board : a selection of these
+- [x] On the board : a selection of these
 
 Where something looks wrong, check the FPGA source first. The upstream emulator can be run beside it for comparison, but it is not the reference : it differs from the FPGA in the reset banks and in what read only protects.
 
