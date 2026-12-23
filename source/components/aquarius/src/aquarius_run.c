@@ -98,7 +98,11 @@ bool KEEPINRAM(AQUpdate)(void) {
     if (wasShowing && !showing) AQVRedrawAll();
     wasShowing = showing;
     #endif
-    if (draw) { lastDrawn = now;statistics.drawn++; }
+    if (draw) {                                                                     // At other speeds count from when it was due,
+        bool onTime = (speed != 1 && now - lastDrawn < SEEN_US * 2);                // or long frames are shown too seldom.
+        lastDrawn = onTime ? lastDrawn + SEEN_US : now;
+        statistics.drawn++;
+    }
     AQRunFrame(draw);
     framesSince++;
     statistics.frames++;
