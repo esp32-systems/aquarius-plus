@@ -4,6 +4,13 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 11 : speed on the board
+
+- `source/tests/speed/speed.py` plays real programs, and measures them at each speed. All of them hold 60 frames a second, at the normal speed and at 7.16MHz.
+- Unlimited turbo gives the Z80 as many cycles as there is time for. `mdraw` showed 12 frames a second, and now shows all 60.
+- 64K more internal RAM is free. The Z80's code in internal RAM, and a bigger cache, were tried : neither was faster.
+- `limits.md` has the speeds, and what differs from a real one.
+
 ### Phase 10 : networking
 
 - Programs can open `http://`, `https://` and `tcp://` addresses, on the PC and the board. The board uses its Ethernet socket.

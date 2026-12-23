@@ -68,19 +68,21 @@ static void _Options(void) {
     }
 }
 
+#define PROGRAM_SIZE    (0x10000)                                                   // The most of -test's
+
 /**
  * @brief      Run -test's program.
  *
  * @return     false if it can't be.
  */
 static bool _StartTest(void) {
-    static uint8_t program[0x10000];
+    uint8_t *program = malloc(PROGRAM_SIZE);                                        // (Not static : internal RAM is short.)
     FILE *f = fopen(testFile,"rb");
-    if (f == NULL) return false;
-    int size = fread(program,1,sizeof(program),f);
-    fclose(f);
-    AQStartTest(program,size);
-    return true;
+    int size = (f == NULL || program == NULL) ? -1 : (int)fread(program,1,PROGRAM_SIZE,f);
+    if (f != NULL) fclose(f);
+    if (size >= 0) AQStartTest(program,size);
+    free(program);
+    return size >= 0;
 }
 
 /**

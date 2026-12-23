@@ -20,11 +20,11 @@ entries:
     clk (noflash)
 
 #
-#       The Z80's tables : the flags for each result, and the switch's jump table (which is in
+#       The Z80, and its tables : the flags for each result, and the switch's jump table (which is in
 #       aquarius_machine.c, as that includes the CPU), are read for every instruction. In flash
 #       they would share its cache with everything else.
 #
-[mapping:aquarius_cpu_tables]
+[mapping:aquarius_cpu]
 archive: libcomponents.a
 entries:
     z80 (noflash_data)

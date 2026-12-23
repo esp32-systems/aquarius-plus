@@ -305,11 +305,11 @@ The parts :
 ### 11. Speed on the board
 
 - [x] Measured with `bench` and `cores` in BASIC, a tile game, a sprite game and unlimited turbo.
-- [ ] Code and tables in internal RAM.
-- [ ] Unchanged lines not redrawn.
+- [x] Code and tables in internal RAM. (The video's, the sound's and the Z80's tables are. The Z80's code was tried there, and was no faster than from the cache.)
+- [x] Unchanged lines not redrawn.
 - [x] Frames skipped to keep up, and unlimited turbo adjusting itself.
-- [ ] The working pages of RAM, if the measurements show it is needed.
-- [ ] **Done when** normal speed and 7.16MHz turbo hold 59.94 frames a second with the graphics demos, and unlimited turbo's measured speed is in `limits.md`.
+- [x] The working pages of RAM, if the measurements show it is needed. (It isn't : with twice the cache it is no faster.)
+- [x] **Done when** normal speed and 7.16MHz turbo hold 59.94 frames a second with the graphics demos, and unlimited turbo's measured speed is in `limits.md`.
 
 ### 12. Compatibility
 

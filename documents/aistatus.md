@@ -12,7 +12,7 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 10 are finished, but for one box : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse ; the menu ; the network.
+- Phases 1 to 11 are finished, but for one box of phase 10 : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse ; the menu ; the network.
 - **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
 - Tiles, bitmaps, sprites and priority match a model of the video, pixel by pixel. Demos and games look right (Gauntlet, JetPac, Tetris, AQcadia).
 - **A line is drawn on core 1, and a write to the video, character or text RAM waits for the lines before it** : so changes in the middle of the picture are exact. Lines are made 320 wide unless there is 80 column text.
@@ -26,7 +26,8 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 - The network : `source/components/network`. A thread of its own does the requests (core 1 on the board), so the machine carries on. The board's Ethernet pins are from Olimex's Rev D schematic, and are the same as ESP-IDF's defaults. `source/tests/network/network.py` runs a small server on the PC, and tests every reply (72 checks, on both). `control.py`'s NETWORK command can pretend that the cable is out ; nobody has really pulled it.
 - `telnet.aqx` and ISS-Map work on both. `myip.bas` works with a local server ; its own site, api.myip.com, was not answering anyone. That is phase 10's open box : try it again.
 - The board's card has `/net/telnet.aqx`, `/util/myip.bas` and `/demos/ISS-Map` too, and its flash has its own layout (`source/environment/board/partitions.csv`).
-- Phase 11, speed on the board, is next. The user added phase 14, the Z80's speed, and the 64K cartridges in phase 12. There are no 64K ones on the upstream SD card.
+- Speed : `source/tests/speed/speed.py` measures real programs ; the figures are in `limits.md`. Waiting for memory isn't what limits the Z80 (more of it in internal RAM, or a 256K cache, make no difference).
+- Phase 12, compatibility, is next. The user added phase 14, the Z80's speed, and the 64K cartridges in phase 12. There are no 64K ones on the upstream SD card.
 
 ## Not the emulator's fault
 
