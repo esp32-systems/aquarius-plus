@@ -265,8 +265,9 @@ void HIDProcessGenericReport(USBREPORT *r) {
             #endif
             if (s == NULL) break;
             if (s->driver != NULL) {
+                s->pad.buttons = 0;                                                 // (It sets those that aren't A, B, X, Y)
                 (*s->driver)(r,&s->pad);
-                _HIDSetButtons(&s->pad,0);
+                _HIDSetButtons(&s->pad,s->pad.buttons);
             } else {
                 _HIDDecode(s,r);
             }

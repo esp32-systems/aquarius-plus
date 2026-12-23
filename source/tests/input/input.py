@@ -112,6 +112,9 @@ def Gamepads():
     Report("D",name,[5,1])
     Report("G",name,[0,255,0,0,0,0x40])
     Check("SNES style",Pad(),[0,0,0,0,0,0,0,A|LEFT|DOWN])
+    for bit,wanted in ((1,LB),(2,RB),(0x10,VIEW),(0x20,MENU)):
+        Report("G",name,[127,127,0,0,0,0,bit,0])
+        Check("SNES style, {0:X}".format(bit),Pad(),[0,0,0,0,0,0,0,wanted])
     Report("U",name)
 
 K = [0x40,0x84,0xA0,0x20,0x82,0x81]                                             # K1 to K6
