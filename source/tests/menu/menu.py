@@ -215,29 +215,67 @@ def Screenshot():
     Check("no text",Take(),None)
     link.Command("RESET","1")
 
+def Network():                                                                  # On and off, and (the board) the cable
+    isBoard = "-r" not in sys.argv
+    def State():
+        return link.Command("NETWORK").split(" ",1)
+    def WaitFor(state,seconds):
+        end = time.time() + seconds
+        while State()[0] != state and time.time() < end:
+            time.sleep(0.05)
+        return State()[0]
+    def Connect():                                                              # What opening a page says. (No one is there)
+        link.Command("PAUSE")
+        return bytes.fromhex(link.Command("ESP32","1000" + b"tcp://nowhere.invalid:80\0".hex()))[0]
+    Check("ready",WaitFor("4",15),"4")
+    Open("Network")
+    address = State()[1]
+    Check("its address",Value("Network"),address)
+    Press("right")
+    Check("off",(State()[0],Value("Network")),("0","Off"))
+    Check("nothing opens",Connect(),0xFA)
+    if isBoard:
+        time.sleep(1)
+    Press("return")
+    Check("on again",WaitFor("4",15),"4")
+    Check("it is redrawn",Value("Network"),address)
+    Check("not found",Connect(),0xFF)
+    if isBoard:
+        link.Command("NETWORK","0")
+        Check("the cable is out",(WaitFor("2",8),Value("Network")),("2","No cable"))
+        link.Command("NETWORK","1")
+        Check("and in",(WaitFor("4",20),Value("Network")),("4",address))
+        first = Value("Time zone")
+        hours = []
+        for key in ("right","left"):                                            # The next is an hour on
+            hours.append(int(bytes.fromhex(link.Command("ESP32","0300"))[9:11]))
+            Open("Time zone");Press(key)
+        Check("the time zone",(Value("Time zone"),(int(bytes.fromhex(link.Command("ESP32","0300"))[9:11]),(hours[1] - hours[0]) % 24)),(first,(hours[0],1)))
+    Press("esc")
+
 SETTINGS = "/aqplus.cfg"
-CHANGED = [("Speed","7.16MHz"),("Video","704 x 480"),("Skip first screen","Off"),("Hand control by keys","On"),("Mouse speed","1/3")]
-DEFAULTS = [("Speed","Normal"),("Video","640 x 480"),("Skip first screen","On"),("Hand control by keys","Off"),("Mouse speed","1/4")]
+CHANGED = [("Speed","7.16MHz"),("Video","704 x 480"),("Skip first screen","Off"),("Hand control by keys","On"),("Mouse speed","1/3"),("Network","Off")]
+DEFAULTS = [("Speed","Normal"),("Video","640 x 480"),("Skip first screen","On"),("Hand control by keys","Off"),("Mouse speed","1/4"),("Network",None)]
 
 def Set(wanted):
     for item,value in wanted:
         Open(item)
         for i in range(9):
-            if Value(item) == value:
+            if Value(item) == value or (value is None and Value(item) != "Off"):    # (None : it is on)
                 break
             Press("right")
-        Check("set " + item,Value(item),value)
+        Check("set " + item,Value(item) == value or (value is None and Value(item) != "Off"),True)
     Press("esc")
 
 def Save():                                                                     # Change all of them. (Then start it again)
     Set(CHANGED)
-    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 1\nwide 1\nskip 0\nhandkeys 1\nmouse 3\n")
+    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 1\nwide 1\nskip 0\nhandkeys 1\nmouse 3\nnetwork 0\nzone 1\n")
 
 def Kept():                                                                     # and see if they are still so.
     Open("Speed")
     Check("kept",[(i,Value(i)) for i,v in CHANGED],CHANGED)
     Set(DEFAULTS)
-    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 0\nwide 0\nskip 1\nhandkeys 0\nmouse 4\n")
+    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 0\nwide 0\nskip 1\nhandkeys 0\nmouse 4\nnetwork 1\nzone 1\n")
 
 CARTS = "/carttest"
 
@@ -287,7 +325,7 @@ def Cartridges():                                                               
                 storage.Delete(CARTS + "/" + name)
         storage.Delete(CARTS)
 
-PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot,"cartridges":Cartridges }
+PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot,"cartridges":Cartridges,"network":Network }
 RESTARTS = { "save":Save,"kept":Kept }                                          # These only if asked for
 
 def Main():

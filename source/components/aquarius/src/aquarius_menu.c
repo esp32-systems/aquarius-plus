@@ -30,6 +30,7 @@
 #include "aquarius_module_local.h"
 #include "aqvideo_module.h"
 #include "display_module.h"
+#include "network_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
 #include "usb_keycodes.h"
@@ -76,6 +77,7 @@ typedef struct {
 static bool open = false;
 static bool changed = false;                                                        // It needs drawing.
 static bool settingsChanged = false;                                                // They need saving.
+static NETSTATE networkState;                                                       // When it was last drawn
 static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
 static const uint8_t *font = NULL;                                                  // default.chr
@@ -183,6 +185,20 @@ static void _Screenshot(void) {
     if (ok) _Say("Saved as %s",name + 1); else _Say("It can't be saved");
 }
 
+//
+//      The network : off, its address, or why it hasn't one. (It is redrawn if that changes.)
+//
+static void _Network(char *buffer,int size) {
+    static const char *states[] = { "Off","Not working","No cable","No address yet" };
+    networkState = NETGetState();
+    snprintf(buffer,size,"%s",(networkState == NET_READY) ? NETGetAddress() : states[networkState]);
+}
+
+static void _ChangeNetwork(int direction) { NETSetOn(!NETIsOn()); }
+
+static void _Zone(char *buffer,int size) { snprintf(buffer,size,"%s",NETGetZoneName()); }
+static void _ChangeZone(int direction) { NETSetZone((NETGetZone() + direction + NET_ZONES) % NET_ZONES); }
+
 static void _Browse(void);
 static void _Cartridge(char *buffer,int size);
 
@@ -195,6 +211,8 @@ static const ITEM items[] = {
     { "Skip first screen",_Skip,_ChangeSkip,NULL },
     { "Hand control by keys",_Controller,_ChangeController,NULL },
     { "Mouse speed",_MouseSpeed,_ChangeMouseSpeed,NULL },
+    { "Network",_Network,_ChangeNetwork,NULL },
+    { "Time zone",_Zone,_ChangeZone,NULL },
     { NULL,NULL,NULL,NULL },
     { "Cartridge",_Cartridge,NULL,_Browse },
     { "Save the text screen",NULL,NULL,_Screenshot },
@@ -354,7 +372,9 @@ static void _Draw(void) {
         if (items[i].value != NULL) {
             char value[COLUMNS+1];
             items[i].value(value,sizeof(value));
-            _Print(FIRST_ROW + i,VALUE_COLUMN,value);
+            int column = COLUMNS - (int)strlen(value),first = strlen(items[i].name) + 2;
+            if (column > VALUE_COLUMN) column = VALUE_COLUMN;                       // A long one starts further left
+            _Print(FIRST_ROW + i,column < first ? first : column,value);
         }
     }
     _Print(ROWS - 2,(COLUMNS - (int)strlen(message)) / 2,message);
@@ -417,6 +437,7 @@ void AQMenuClose(void) {
  * @brief      Draw it if it has changed. Call it all the time.
  */
 void AQMenuUpdate(void) {
+    if (open && !browsing && NETGetState() != networkState) changed = true;
     if (!open || !changed) return;
     if (redraw) { redraw = false;AQVRedrawAll();AQDrawNextFrame();AQRunFrame(true); }
     changed = false;

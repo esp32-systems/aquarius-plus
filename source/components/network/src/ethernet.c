@@ -27,12 +27,18 @@
 #define PHY_MDC_GPIO    (31)
 #define PHY_MDIO_GPIO   (52)
 #define PHY_CLOCK_GPIO  (50)
+#define PHY_CONTROL     (0)                                                         // Its registers
+#define PHY_AGREE_AGAIN (0x1200)
+#define PHY_ADVERTISE   (4)
+#define PHY_ALL_SPEEDS  (0x01E1)
+#define PHY_NO_SPEEDS   (0x0001)
 #define SWITCH_MS       (100)                                                       // How often it sees if it should be on
 #define START_CORE      (1)
 #define START_PRIORITY  (2)
 
 static volatile NETSTATE state = NET_NOCABLE;
 static volatile bool isOn = true;                                                   // What is wanted
+static volatile bool isCableIn = true;                                              // (Pretending)
 static esp_eth_handle_t handle = NULL;
 static char address[16] = "";
 
@@ -42,7 +48,7 @@ static char address[16] = "";
 static void _Event(void *unused,esp_event_base_t base,int32_t id,void *data) {
     if (base == ETH_EVENT) {
         if (id == ETHERNET_EVENT_CONNECTED) state = NET_NOADDRESS;
-        if (id == ETHERNET_EVENT_DISCONNECTED) { state = NET_NOCABLE;address[0] = '\0'; }
+        if (id == ETHERNET_EVENT_DISCONNECTED || id == ETHERNET_EVENT_STOP) { state = NET_NOCABLE;address[0] = '\0'; }
     } else if (id == IP_EVENT_ETH_GOT_IP) {
         snprintf(address,sizeof(address),IPSTR,IP2STR(&((ip_event_got_ip_t *)data)->ip_info.ip));
         state = NET_READY;
@@ -88,16 +94,29 @@ static esp_err_t _StartEthernet(void) {
 }
 
 /**
+ * @brief      Set whether the PHY offers the other end any speeds, and have them agree again. With
+ *             none the link goes down, just as if the cable had come out.
+ */
+static esp_err_t _OfferSpeeds(bool any) {
+    uint32_t speeds = any ? PHY_ALL_SPEEDS : PHY_NO_SPEEDS,control = PHY_AGREE_AGAIN;
+    esp_eth_phy_reg_rw_data_t write = { .reg_addr = PHY_ADVERTISE,.reg_value_p = &speeds };
+    esp_err_t error = esp_eth_ioctl(handle,ETH_CMD_WRITE_PHY_REG,&write);
+    write.reg_addr = PHY_CONTROL;write.reg_value_p = &control;
+    return (error == ESP_OK) ? esp_eth_ioctl(handle,ETH_CMD_WRITE_PHY_REG,&write) : error;
+}
+
+/**
  * @brief      The task that starts it, and then turns it on and off when that is wanted.
  */
 static void _EthernetTask(void *unused) {
-    bool isRunning = false;
+    bool isRunning = false,wasCableIn = true;
     esp_err_t error = _StartEthernet();
     while (error == ESP_OK) {
         if (isOn != isRunning) {
             isRunning = !isRunning;
             error = isRunning ? esp_eth_start(handle) : esp_eth_stop(handle);
         }
+        if (error == ESP_OK && isCableIn != wasCableIn) { wasCableIn = !wasCableIn;error = _OfferSpeeds(wasCableIn); }
         vTaskDelay(pdMS_TO_TICKS(SWITCH_MS));
     }
     state = NET_BROKEN;
@@ -114,6 +133,7 @@ void NETInitialise(void) {
 
 void NETSetOn(bool on) { isOn = on; }
 bool NETIsOn(void) { return isOn; }
+void NETPretendCable(bool in) { isCableIn = in; }
 NETSTATE NETGetState(void) { return isOn ? state : NET_OFF; }
 const char *NETGetAddress(void) { return (NETGetState() == NET_READY) ? address : ""; }
 

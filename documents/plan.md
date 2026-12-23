@@ -292,11 +292,11 @@ The parts :
 - [x] Requests done away from the machine, in a thread on the PC and a task on core 1 on the board, so a slow server doesn't stop the emulator. The Z80 sees the reply arrive late, as on a real one.
 - [x] `tcp://` on the PC, with sockets.
 - [x] `http://` and `https://` on the PC, with the system's libcurl. If it isn't there when building, they return an error.
-- [ ] The board's Ethernet : started, an address from DHCP, the cable in or out, all without delaying the start.
+- [x] The board's Ethernet : started, an address from DHCP, the cable in or out, all without delaying the start.
 - [x] `tcp://` on the board.
 - [x] `http://` and `https://` on the board, with ESP-IDF's client and its certificates.
 - [x] The board's clock set from the network, as the real ESP32 does, for `GETDATETIME` and file dates.
-- [ ] The menu shows the network's state and address, and can turn it off.
+- [x] The menu shows the network's state and address, and can turn it off.
 - [ ] **Done when** a test against a small local server covers every reply and error case, on the PC,
 - [ ] and on the board,
 - [ ] and `telnet.aqx`, `myip.bas` and the ISS-Map demo work.

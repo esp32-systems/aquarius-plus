@@ -49,8 +49,8 @@
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
 //      CARTRIDGE [file]            Put it in, or with no file take it out. RESET 1 to use it
-//      NETWORK                     OK <state> <address> : 0 off, 1 broken, 2 no cable, 3 no address,
-//                                  4 ready
+//      NETWORK [<in>]              OK <state> <address> : 0 off, 1 broken, 2 no cable, 3 no address,
+//                                  4 ready. <in> 0 pretends that the cable is out, 1 in
 //      MENU                        OK, and if the menu is open the row chosen and its text, 36 x 18
 //      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
 //                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
@@ -406,7 +406,11 @@ static void _Cartridge(void) {
     _Reply("OK");
 }
 
-static void _Network(void) { _Reply("OK");_AddText(" %X ",NETGetState());strcat(reply,NETGetAddress()); }
+static void _Network(void) {
+    uint32_t in;
+    if (_Number(1,&in)) NETPretendCable(in != 0);
+    _Reply("OK");_AddText(" %X ",NETGetState());strcat(reply,NETGetAddress());
+}
 
 static void _Menu(void) {
     _Reply("OK");

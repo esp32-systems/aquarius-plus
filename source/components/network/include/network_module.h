@@ -44,6 +44,7 @@ void NETInitialise(void);                                                       
 NETSTATE NETGetState(void);
 void NETSetOn(bool on);                                                             // Turn it on or off. It takes a moment.
 bool NETIsOn(void);
+void NETPretendCable(bool in);                                                      // For testing : as if it were pulled out
 
 #define NET_ZONES           (15)                                                    // Time zones (the board's : clock.c)
 #define NET_ZONE_START      (1)

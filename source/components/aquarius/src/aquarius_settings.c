@@ -20,6 +20,7 @@
 #include <string.h>
 #include "aquarius_module_local.h"
 #include "aqvideo_module.h"
+#include "network_module.h"
 #include "storage_module.h"
 
 #define FILE_NAME       "/aqplus.cfg"
@@ -33,6 +34,8 @@ static int _GetSkip(void) { return AQGetSkipStart(); }
 static void _SetSkip(int n) { AQSetSkipStart(n != 0); }
 static int _GetController(void) { return AQGetKeyboardController(); }
 static void _SetController(int n) { AQSetKeyboardController(n != 0); }
+static int _GetNetwork(void) { return NETIsOn(); }
+static void _SetNetwork(int n) { NETSetOn(n != 0); }
 
 static const struct {
     const char *name;
@@ -44,7 +47,9 @@ static const struct {
     { "wide",0,1,_GetWide,_SetWide },                                               // 704 x 480
     { "skip",0,1,_GetSkip,_SetSkip },                                               // Skip the first screen
     { "handkeys",0,1,_GetController,_SetController },                               // Keys are a hand controller
-    { "mouse",1,AQ_MOUSE_SPEEDS,AQGetMouseDivisor,AQSetMouseDivisor }               // Its movement is divided by this
+    { "mouse",1,AQ_MOUSE_SPEEDS,AQGetMouseDivisor,AQSetMouseDivisor },              // Its movement is divided by this
+    { "network",0,1,_GetNetwork,_SetNetwork },                                     // On
+    { "zone",0,NET_ZONES - 1,NETGetZone,NETSetZone }                               // Its number, in clock.c
 };
 
 #define SETTINGS        ((int)(sizeof(settings) / sizeof(settings[0])))
