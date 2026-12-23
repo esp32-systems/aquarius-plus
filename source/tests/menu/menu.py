@@ -178,7 +178,43 @@ def Timing():
         Press("esc");time.sleep(0.1)
         Check(name,Edges(),edges)
 
-PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing }
+def Screenshot():
+    storage = control.Storage(link)
+    def Take():                                                                 # Save it. The file's name
+        Open("Save");Press("return")
+        said = [t.strip() for t in Menu()[1] if "Saved as " in t or "no text" in t]
+        Press("esc")
+        return said[0].split()[-1] if said and "Saved" in said[0] else None
+    def Start():
+        link.Command("RESET","1","1");link.Command("RESUME");control.WaitScreen(link,"Ok",15)
+    Start()
+    control.Type(link,'SCREEN 1:CLS:COLOR 1,6:PRINT "HELLO"\\n',10);control.WaitScreen(link,"HELLO",5)
+    link.Command("PAUSE")
+    before = bytes.fromhex(link.Command("PEEK","3000","800"));screen = control.ScreenText(link)
+    link.Command("OUT","EA","5")
+    names = [Take(),Take()]
+    Check("two names",len(set(names)) == 2 and None not in names,True)
+    Check("the palette port is as it was",link.Command("IN","EA"),"05")
+    data = storage.ReadAll("/" + names[0])
+    Check("the palette's first two",data[2048:2052].hex(),"1101110f")
+    Check("40 columns",(len(data),data[:2048] == before,data[-1]),(2081,True,int(link.Command("IN","E0"),16) & 0x61))
+    link.Command("RESUME")
+    control.Type(link,'CLS\\n',10);control.WaitScreen(link,None,5)
+    control.Type(link,'LOAD SCREEN "/{0}"\\n'.format(names[0]),10);control.WaitScreen(link,"HELLO",5)
+    for n in names:
+        storage.Delete("/" + n)
+    Start()
+    control.Type(link,'SCREEN 3:PRINT "EIGHTY"\\n',10);control.WaitScreen(link,"EIGHTY",5)
+    link.Command("PAUSE")
+    name = Take()
+    data = storage.ReadAll("/" + name);storage.Delete("/" + name)
+    text = "".join(control.ScreenText(link))
+    Check("80 columns",(len(data),"EIGHTY" in data[:2048].decode("latin-1"),data[-1] & 0x41),(4129,True,0x41))
+    link.Command("OUT","E0","0")
+    Check("no text",Take(),None)
+    link.Command("RESET","1")
+
+PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot }
 
 def Main():
     global link

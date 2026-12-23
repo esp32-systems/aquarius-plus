@@ -22,12 +22,14 @@
 //      The commit the emulator was built from (commit.cmake) is in the frame, bottom right.
 //
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include "aquarius_module_local.h"
 #include "aqvideo_module.h"
 #include "display_module.h"
 #include "sound_module.h"
+#include "storage_module.h"
 #include "usb_keycodes.h"
 #include "commit.h"                                                                 // BUILD_COMMIT (made by the build)
 #ifdef CPU_DEBUGGER
@@ -46,6 +48,10 @@
 #define BOX_X           ((DSP_WIDTH - BOX_WIDTH) / 2)
 #define BOX_Y           ((DSP_HEIGHT - BOX_HEIGHT) / 2)
 
+#define PORT_VCTRL      (0x0)                                                       // $E0
+#define PORT_PALSEL     (0xA)                                                       // $EA, $EB : the palette
+#define PORT_PALDATA    (0xB)
+
 #define COLOUR_BORDER   (0x33BBCC)
 #define COLOUR_PAPER    (0x222266)
 #define COLOUR_INK      (0xFFFFFF)
@@ -63,6 +69,7 @@ static bool changed = false;                                                    
 static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
 static const uint8_t *font = NULL;                                                  // default.chr
+static char message[COLUMNS+1] = "";                                                // Said until the next key
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
 
 // *******************************************************************************************
@@ -70,6 +77,13 @@ static char text[ROWS][COLUMNS+1];                                              
 //                                      What it can do
 //
 // *******************************************************************************************
+
+static void _Say(const char *format,...) {
+    va_list args;
+    va_start(args,format);
+    vsnprintf(message,sizeof(message),format,args);
+    va_end(args);
+}
 
 static void _WarmReset(void) { AQMenuClose();AQRestart(false); }
 static void _ColdReset(void) { AQMenuClose();AQRestart(true); }
@@ -120,6 +134,40 @@ static void _ChangeTiming(int direction) {
     redraw = true;                                                                  // (So that it is seen at once)
 }
 
+//
+//      A text screenshot : the text and colour memory, 1K of each (or 2K in 80 columns), palette
+//      0, and VCTRL's bits 6, 5 and 0. BASIC's LOAD SCREEN reads it. It is screenshot.scr in the
+//      root directory, or the first of screenshot2.scr... that isn't there.
+//
+static void _Screenshot(void) {
+    static uint8_t data[4096 + 33];
+    char name[32];
+    FSOBJECTINFO info;
+    int size = 0,n = 1;
+    uint8_t control = AQVGetControl(),chosen = AQVReadPort(PORT_PALSEL);
+    bool is80 = (control & AQV_80_COLUMNS) != 0;
+    if (!(control & AQV_TEXT)) { _Say("There is no text on the screen");return; }
+    if (!STGIsAvailable()) { _Say("There is no storage");return; }
+
+    for (int page = 0;page < (is80 ? 2 : 1);page++) {
+        if (is80) AQVWritePort(PORT_VCTRL,(control & ~AQV_PAGE) | (page ? AQV_PAGE : 0));
+        memcpy(data + size,AQVTextWindow(0),1024);
+        memcpy(data + size + 1024,AQVTextWindow(1),1024);
+        size += 2048;
+    }
+    AQVWritePort(PORT_VCTRL,control);
+    for (int i = 0;i < 32;i++) { AQVWritePort(PORT_PALSEL,i);data[size++] = AQVReadPort(PORT_PALDATA); }
+    AQVWritePort(PORT_PALSEL,chosen);
+    data[size++] = control & (AQV_80_COLUMNS | AQV_REMAP_BORDER | AQV_TEXT);
+
+    strcpy(name,"/screenshot.scr");
+    while (FSStatus(name,&info) == 0) snprintf(name,sizeof(name),"/screenshot%d.scr",++n);
+    int32_t h = FSOpenMode(name,FSMODE_WRITE | FSMODE_NEW);
+    bool ok = h >= 0 && FSWrite(h,data,size) == size;
+    if (h >= 0 && FSClose(h) < 0) ok = false;
+    if (ok) _Say("Saved as %s",name + 1); else _Say("It can't be saved");
+}
+
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
@@ -130,6 +178,7 @@ static const ITEM items[] = {
     { "Hand control by keys",_Controller,_ChangeController,NULL },
     { "Mouse speed",_MouseSpeed,_ChangeMouseSpeed,NULL },
     { NULL,NULL,NULL,NULL },
+    { "Save the text screen",NULL,NULL,_Screenshot },
     { "Close",NULL,NULL,AQMenuClose }
 };
 
@@ -176,6 +225,7 @@ static void _Draw(void) {
             _Print(FIRST_ROW + i,VALUE_COLUMN,value);
         }
     }
+    _Print(ROWS - 2,(COLUMNS - (int)strlen(message)) / 2,message);
     _Print(ROWS - 1,0,"RETURN or arrows change, ESC closes");
 
     uint8_t *fb = DSPGetFrameBuffer();
@@ -217,7 +267,7 @@ void AQMenuOpen(void) {
     if (DBGIsShowing()) return;
     #endif
     if (open || font == NULL) return;
-    open = changed = true;selected = 0;
+    open = changed = true;selected = 0;message[0] = '\0';
     SNDMute(true);
 }
 
@@ -266,7 +316,7 @@ bool AQMenuKey(uint8_t code) {
     if (!open) return false;
     const ITEM *item = &items[selected];
     int direction = (code == KEY_LEFT) ? -1 : 1;
-    changed = true;
+    changed = true;message[0] = '\0';
     switch (code) {
         case KEY_UP: case KEY_DOWN:                                                 // Past any gap, and round
             direction = (code == KEY_UP) ? ITEMS - 1 : 1;
