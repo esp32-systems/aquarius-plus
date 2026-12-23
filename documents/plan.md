@@ -358,7 +358,7 @@ Written as the work goes, each ticked when it matches the finished emulator.
 
 Try to make the Z80 faster, once everything works. ZEXALL and the machine's tests must still pass after each change, and a change that doesn't measure faster on the board is taken out.
 
-- [ ] A benchmark for the Z80 alone : arithmetic, memory, block moves, calls, and ports, at flat out.
+- [x] A benchmark for the Z80 alone : arithmetic, memory, block moves, calls, and ports, at flat out.
 - [ ] Where the time goes, measured.
 - [ ] Reading instructions and memory.
 - [ ] The commonest instructions, and how they are chosen.
