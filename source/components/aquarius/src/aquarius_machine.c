@@ -54,6 +54,7 @@ static uint8_t *readBlocks[64],*writeBlocks[64];
 
 static uint8_t banks[4];                                                            // $F0-$F3
 static uint8_t systemControl;                                                       // $FB
+static bool alwaysTurbo = false;                                                    // The menu's : never slower than 7.16MHz
 static bool warmStart;
 static bool cassetteOut,printerOut,cpmBit;                                          // $FC, $FE, $FD : what was written
 static bool resetWanted = false;                                                    // $FB bit 7 was written.
@@ -417,6 +418,9 @@ void AQEndTest(void) {
     AQReset(true);
 }
 
+void AQSetTurbo(bool always) { alwaysTurbo = always; }
+bool AQGetTurbo(void) { return alwaysTurbo; }
+
 /**
  * @brief      What a loaded test has printed.
  *
@@ -433,7 +437,7 @@ const char *AQGetTestOutput(int *exitCode,int *length) {
 uint32_t AQGetFrameCount(void) { return frameCount; }
 
 int AQGetSpeed(void) {
-    if (!(systemControl & CTL_TURBO)) return 1;
+    if (!(systemControl & CTL_TURBO)) return alwaysTurbo ? 2 : 1;
     return (systemControl & CTL_UNLIMITED) ? 8 : 2;
 }
 

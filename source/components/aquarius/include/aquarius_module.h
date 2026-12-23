@@ -47,6 +47,8 @@ void AQStartLoadedTest(void);                                                   
 void AQEndTest(void);
 const char *AQGetTestOutput(int *exitCode,int *length);
 void AQStartTest(const uint8_t *data,int size);                                     // Run a test program, not the ROMs.
+void AQSetTurbo(bool always);                                                       // 7.16MHz, even if the program doesn't ask
+bool AQGetTurbo(void);
 int AQGetSpeed(void);                                                               // The Z80 is this many times 3.58MHz.
 
 //

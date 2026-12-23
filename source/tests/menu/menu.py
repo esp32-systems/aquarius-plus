@@ -89,7 +89,21 @@ def Resets():
         Check(item + ", memory",control.ReadMemory(link,45,0x1234,1)[0],0 if cold else 0x5A)
         Check(item + ", warm bit",int(link.Command("IN","FB"),16) >> 7,0 if cold else 1)
 
-PARTS = { "resets":Resets }
+def Speeds():
+    def Measure():                                                              # T-states a frame, and frames a second
+        a = control.Stats(link);time.sleep(0.6);b = control.Stats(link)
+        return (b[1] - a[1]) / (b[3] - a[3]),(b[3] - a[3]) * 1e6 / (b[0] - a[0])
+    link.Command("RESET","1");link.Command("RESUME");control.WaitScreen(link,"RETURN key",15)
+    for key,name,cycles,flat in (("right","Turbo",119318,False),("return","Flat out",59659,True),("right","Normal",59659,False),
+                                 ("left","Flat out",59659,True),("left","Turbo",119318,False),("left","Normal",59659,False)):
+        Open("Speed");Press(key)
+        Check("speed",Value("Speed"),name)
+        Press("esc")
+        c,f = Measure()
+        Check(name + ", T-states a frame",abs(c - cycles) < cycles * 0.01,True)
+        Check(name + ", frames a second",(f > 100) if flat else abs(f - 59.94) < 2.5,True)
+
+PARTS = { "resets":Resets,"speeds":Speeds }
 
 def Main():
     global link

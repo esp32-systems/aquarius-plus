@@ -72,9 +72,27 @@ static char text[ROWS][COLUMNS+1];                                              
 static void _WarmReset(void) { AQMenuClose();AQReset(false); }
 static void _ColdReset(void) { AQMenuClose();AQReset(true); }
 
+//
+//      Speed : normal, never slower than 7.16MHz, or as fast as it will go.
+//
+static void _Speed(char *buffer,int size) {
+    int speed = AQGetRunSpeed();
+    if (speed > 1) snprintf(buffer,size,"%d times",speed);                          // (-speed or control.py)
+    else snprintf(buffer,size,"%s",(speed == 0) ? "Flat out" : AQGetTurbo() ? "Turbo" : "Normal");
+}
+
+static void _ChangeSpeed(int direction) {
+    int now = (AQGetRunSpeed() == 0) ? 2 : AQGetTurbo() ? 1 : 0;
+    now = (now + direction + 3) % 3;
+    AQSetTurbo(now == 1);
+    AQSetSpeed(now == 2 ? 0 : 1);
+}
+
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
+    { NULL,NULL,NULL,NULL },
+    { "Speed",_Speed,_ChangeSpeed,NULL },
     { NULL,NULL,NULL,NULL },
     { "Close",NULL,NULL,AQMenuClose }
 };
