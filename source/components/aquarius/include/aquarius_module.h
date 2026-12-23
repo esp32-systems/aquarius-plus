@@ -88,6 +88,18 @@ int AQGetMouseDivisor(void);
 void AQSetKeyboardController(bool on);                                              // Cursor keys and those above are the
 bool AQGetKeyboardController(void);                                                 // first hand controller.
 
+//
+//      The menu (aquarius_menu.c)
+//
+#define AQ_MENU_COLUMNS     (36)
+#define AQ_MENU_ROWS        (18)
+
+void AQMenuOpen(void);
+void AQMenuClose(void);
+bool AQMenuIsOpen(void);                                                            // The Aquarius+ is stopped.
+const char *AQMenuGetText(int row);                                                 // What it shows (control.py)
+int AQMenuGetSelected(void);                                                        // The row chosen
+
 bool AQType(const uint8_t *text,int length);                                        // false : there is no room
 int AQTypingLeft(void);
 void AQStopTyping(void);

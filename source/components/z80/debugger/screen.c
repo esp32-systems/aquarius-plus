@@ -23,6 +23,7 @@
 //          Rows 17-24                  Memory from the data address
 //
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "common_module.h"
@@ -57,6 +58,18 @@ static void _Hex(int col,int row,uint32_t value,int digits,int colour,int backgr
 }
 
 /**
+ * @brief      Make an instruction lower case, but not its hexadecimal numbers.
+ */
+static void _LowerCase(char *s) {
+    bool isNumber = false;
+    for (;*s != '\0';s++) {
+        if (*s == '$') isNumber = true;
+        else if (!isxdigit((uint8_t)*s)) isNumber = false;
+        if (!isNumber) *s = tolower((uint8_t)*s);
+    }
+}
+
+/**
  * @brief      Fill the grid with the debugger screen.
  */
 void DBGDrawScreen(void) {
@@ -73,6 +86,7 @@ void DBGDrawScreen(void) {
         bool isPC = (a == z80.pc);
         _Hex(0,row,a,4,isPC ? DBG_HIGHLIGHT : DBG_ADDRESS,(a == dbg.breakpoint) ? DBG_BREAKPOINT : DBG_BACKGROUND);
         int size = Z80Disassemble(a,buffer,dbgPeek);
+        _LowerCase(buffer);
         buffer[17] = '\0';
         _Text(5,row,buffer,isPC ? DBG_HIGHLIGHT : DBG_DATA,DBG_BACKGROUND);
         a += size;

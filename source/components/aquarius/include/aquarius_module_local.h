@@ -39,3 +39,6 @@ void AQKeyboardInitialise(void);
 void AQKeyboardUpdate(void);
 void AQInputUpdate(void);
 bool AQControllerKey(uint8_t code,bool isDown);                                      // true if it was the controller's
+void AQMenuInitialise(const AQROM *roms);
+void AQMenuUpdate(void);
+bool AQMenuKey(uint8_t code);                                                       // true if it was the menu's

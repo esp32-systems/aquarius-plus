@@ -29,6 +29,9 @@
 #define AREA_HEIGHT     (GRID_HEIGHT * CELL_HEIGHT * SCALE)
 #define X_ORIGIN        ((DSP_WIDTH - AREA_WIDTH) / 2)
 #define Y_ORIGIN        ((DSP_HEIGHT - AREA_HEIGHT) / 2)
+#define MARGIN          (CELL_HEIGHT * SCALE)                                       // An empty line above it, and one below
+#define BOX_TOP         (Y_ORIGIN - MARGIN)                                         // All that is drawn on
+#define BOX_HEIGHT      (AREA_HEIGHT + MARGIN * 2)
 
 static bool onDisplay = false;                                                      // The grid is drawn on the display.
 static uint8_t *saved = NULL;                                                       // What was under it.
@@ -98,10 +101,10 @@ static void DrawRow(uint8_t *fb,int row) {
  * @param[in]  save  true to save it, false to put it back.
  */
 static void SaveRestore(uint8_t *fb,bool save) {
-    if (saved == NULL) saved = malloc(AREA_WIDTH * AREA_HEIGHT * DSP_BYTES_PER_PIXEL);
+    if (saved == NULL) saved = malloc(AREA_WIDTH * BOX_HEIGHT * DSP_BYTES_PER_PIXEL);
     if (saved == NULL) return;
-    for (int y = 0;y < AREA_HEIGHT;y++) {
-        uint8_t *screen = fb + (Y_ORIGIN + y) * DSP_STRIDE + X_ORIGIN * DSP_BYTES_PER_PIXEL;
+    for (int y = 0;y < BOX_HEIGHT;y++) {
+        uint8_t *screen = fb + (BOX_TOP + y) * DSP_STRIDE + X_ORIGIN * DSP_BYTES_PER_PIXEL;
         uint8_t *copy = saved + y * AREA_WIDTH * DSP_BYTES_PER_PIXEL;
         if (save) memcpy(copy,screen,AREA_WIDTH * DSP_BYTES_PER_PIXEL);
         else memcpy(screen,copy,AREA_WIDTH * DSP_BYTES_PER_PIXEL);
@@ -118,7 +121,7 @@ void DBGPlatformShow(void) {
     if (!dbg.showing) {                                                             // Gone : what was there, back.
         if (onDisplay) {
             SaveRestore(fb,false);
-            DSPFlush(Y_ORIGIN,AREA_HEIGHT);
+            DSPFlush(BOX_TOP,BOX_HEIGHT);
             onDisplay = false;
         }
         return;
@@ -126,6 +129,9 @@ void DBGPlatformShow(void) {
     bool all = !onDisplay;
     if (all) {                                                                      // Newly shown : keep what is under it.
         SaveRestore(fb,true);
+        Fill(fb,X_ORIGIN,BOX_TOP,AREA_WIDTH,MARGIN,DBG_BACKGROUND);
+        Fill(fb,X_ORIGIN,Y_ORIGIN + AREA_HEIGHT,AREA_WIDTH,MARGIN,DBG_BACKGROUND);
+        DSPFlush(BOX_TOP,BOX_HEIGHT);
         onDisplay = true;
     }
     int first = -1,last = -1;

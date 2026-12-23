@@ -191,6 +191,7 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     #endif
     if (isDown && code == KEY_ESC && (modifiers & MOD_CTRL)) { AQReset(false);return; } // The reset key
 
+    if (isDown && AQMenuKey(code)) return;                                          // It is the menu's.
     if (AQControllerKey(code,isDown)) return;                                       // It is the hand controller's.
     uint8_t key = code;                                                             // Either SHIFT, CTRL, ALT or GUI
     bool down = isDown;

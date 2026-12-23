@@ -352,6 +352,7 @@ bool AQInitialise(const AQROM *roms) {
     memset(nothing,0xFF,sizeof(nothing));
     AQVInitialise();
     AQKeyboardInitialise();
+    AQMenuInitialise(roms);
     if (!ESPInitialise(roms)) { LOG("No memory for the ESP32");return false; }
     #ifdef CPU_DEBUGGER
     DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);

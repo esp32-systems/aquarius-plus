@@ -49,7 +49,7 @@ def Rows():                                                                     
 MENU = 0x65
 MATRIX = [["=","backspace","'","return",";",".","insert","delete"],["-","/","0","p","l",",","up","right"],
           ["9","o","k","m","n","j","left","down"],["8","i","7","u","h","b","home","end"],
-          ["6","y","g","v","c","f","pageup","pagedown"],["5","t","4","r","d","x","pause","print"],
+          ["6","y","g","v","c","f","pageup","pagedown"],["5","t","4","r","d","x","pause",None],
           ["3","e","s","z","space","a",MENU,"tab"],["2","w","1","q","shift","ctrl","alt","win"]]
 
 def Matrix():
@@ -57,6 +57,8 @@ def Matrix():
     Check("no keys",Rows(),[0xFF] * 8)
     for r in range(8):
         for b in range(8):
+            if MATRIX[r][b] is None:                                            # (Print Screen, which is the menu's)
+                continue
             Hold(MATRIX[r][b])
             Check("key {0}".format(MATRIX[r][b]),Rows(),[0xFF ^ (1 << b) if i == r else 0xFF for i in range(8)])
     for key,b in (("rshift",4),("rctrl",5),("altgr",6)):

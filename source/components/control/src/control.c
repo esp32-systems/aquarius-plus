@@ -47,6 +47,7 @@
 //      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
+//      MENU                        OK, and if the menu is open the row chosen and its text, 36 x 18
 //      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
 //                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
 //      KEYSJOY <0 or 1>            The keyboard is the first hand controller
@@ -390,6 +391,13 @@ static void _Type(void) {
     _Reply("OK");_AddText(" %X",AQTypingLeft());
 }
 
+static void _Menu(void) {
+    _Reply("OK");
+    if (!AQMenuIsOpen()) return;
+    _AddText(" %X ",AQMenuGetSelected());
+    for (int row = 0;row < AQ_MENU_ROWS;row++) _AddHex((const uint8_t *)AQMenuGetText(row),AQ_MENU_COLUMNS);
+}
+
 static void _Screen(void) {
     static uint8_t text[2048],colours[2048];
     int columns,rows;
@@ -539,6 +547,7 @@ static void _Execute(void) {
     else if (strcmp(word,"JOY") == 0) _Joystick();
     else if (strcmp(word,"REPORT") == 0) _Report();
     else if (strcmp(word,"KEYSJOY") == 0) _KeyboardController();
+    else if (strcmp(word,"MENU") == 0) _Menu();
     else if (strcmp(word,"KEYS") == 0) _Keys();
     else if (strcmp(word,"TEST") == 0) _Test();
     else if (strcmp(word,"TYPE") == 0) _Type();

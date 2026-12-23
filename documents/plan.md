@@ -264,11 +264,11 @@ They come early because they are how everything after is tested.
 - [x] `GETMOUSE` : 0-319 by 0-199, buttons and wheel.
 - [x] **Done when** JetPac or another game plays with a pad, and the `mouse.bas` demo works.
 - [x] A program that shows every key, the mouse and the pads as they are used (`source/tests/input/inputtest.asm`), running on the board.
-- [ ] The real keyboard, mouse and pad tried with it, on the board.
+- [x] The real keyboard, mouse and pad tried with it, on the board.
 
 ### 9. The menu
 
-- [ ] The menu itself, on Print Screen, with warm and cold reset.
+- [x] The menu itself, on Print Screen, with warm and cold reset.
 - [ ] Speed : normal, always turbo, flat out.
 - [ ] Input : keyboard as hand controller, mouse sensitivity.
 - [ ] Skip the start screen.
@@ -351,6 +351,20 @@ Written as the work goes, each ticked when it matches the finished emulator.
 - [ ] `components/*.md`
 - [ ] `scripts/*.md`
 - [ ] `aistatus.md`
+
+### 14. CPU speed
+
+Try to make the Z80 faster, once everything works. ZEXALL and the machine's tests must still pass after each change, and a change that doesn't measure faster on the board is taken out.
+
+- [ ] A benchmark for the Z80 alone : arithmetic, memory, block moves, calls, and ports, at flat out.
+- [ ] Where the time goes, measured.
+- [ ] Reading instructions and memory.
+- [ ] The commonest instructions, and how they are chosen.
+- [ ] The flags.
+- [ ] The frame loop around the Z80 : lines, interrupts and counting cycles.
+- [ ] **Done when** the speed before and after is in `limits.md`, and nothing more that is worth it is left.
+
+Measured before starting, flat out on the board : BASIC's first screen 21MHz, AQcadia 17MHz, Tetris 10.5MHz (find out why it is the slowest).
 
 ### Later, if wanted
 
