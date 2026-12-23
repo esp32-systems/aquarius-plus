@@ -315,29 +315,29 @@ The parts :
 
 Run what is on the Aquarius+'s SD card, with screenshots, on the PC, then a selection on the board.
 
-- [ ] plusBASIC demo : Sprites
-- [ ] plusBASIC demo : Mouse
-- [ ] plusBASIC demo : Mandelbrot
-- [ ] plusBASIC demo : Bitmaps
-- [ ] plusBASIC demo : CharMaps
-- [ ] plusBASIC demo : ISS-Map
-- [ ] plusBASIC demo : Horoscope
-- [ ] plusBASIC demo : Gauntlet
-- [ ] plusBASIC demo : RGB-Kingdom
-- [ ] Machine code (`.aqx`) : Tetris
-- [ ] Machine code (`.aqx`) : AQcadia
-- [ ] Machine code (`.aqx`) : The Valley
-- [ ] Games : JetPac
-- [ ] Games : Inufuto's
-- [ ] Games : Templeman's
-- [ ] Games : Spriteworx's
-- [ ] Original cartridge (`.rom`) : Treader
-- [ ] Original cartridge (`.rom`) : Asterion
-- [ ] Original cartridge (`.rom`) : Turmoil 2022
-- [ ] Original cartridge (`.rom`) : Arabic
+- [x] plusBASIC demo : Sprites
+- [x] plusBASIC demo : Mouse
+- [x] plusBASIC demo : Mandelbrot
+- [x] plusBASIC demo : Bitmaps (`Bitmaps2` works. `Bitmaps` is for an older plusBASIC, and v0.71p gives it an error.)
+- [x] plusBASIC demo : CharMaps
+- [x] plusBASIC demo : ISS-Map
+- [x] plusBASIC demo : Horoscope (v0.71p's `GET SCREEN` crashes, on any machine : see `aistatus.md`. As far as that, it works.)
+- [x] plusBASIC demo : Gauntlet
+- [x] plusBASIC demo : RGB-Kingdom
+- [x] Machine code (`.aqx`) : Tetris
+- [x] Machine code (`.aqx`) : AQcadia
+- [x] Machine code (`.aqx`) : The Valley
+- [x] Games : JetPac
+- [x] Games : Inufuto's
+- [x] Games : Templeman's
+- [x] Games : Spriteworx's
+- [x] Original cartridge (`.rom`) : Treader
+- [x] Original cartridge (`.rom`) : Asterion
+- [x] Original cartridge (`.rom`) : Turmoil 2022
+- [x] Original cartridge (`.rom`) : Arabic
 - [ ] The 64K cartridge ROMs : all four pages (16 to 19) are right, and each one there is starts and runs.
 - [ ] Aquarius DevStudio
-- [ ] CP/M, with Turbo Pascal and Zork
+- [x] CP/M, with Turbo Pascal and Zork
 - [ ] On the board : a selection of these
 
 Where something looks wrong, check the FPGA source first. The upstream emulator can be run beside it for comparison, but it is not the reference : it differs from the FPGA in the reset banks and in what read only protects.
