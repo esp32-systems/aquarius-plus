@@ -297,9 +297,10 @@ The parts :
 - [x] `http://` and `https://` on the board, with ESP-IDF's client and its certificates.
 - [x] The board's clock set from the network, as the real ESP32 does, for `GETDATETIME` and file dates.
 - [x] The menu shows the network's state and address, and can turn it off.
-- [ ] **Done when** a test against a small local server covers every reply and error case, on the PC,
-- [ ] and on the board,
-- [ ] and `telnet.aqx`, `myip.bas` and the ISS-Map demo work.
+- [x] **Done when** a test against a small local server covers every reply and error case, on the PC,
+- [x] and on the board,
+- [x] and `telnet.aqx` and the ISS-Map demo work,
+- [ ] and `myip.bas`. (It works with a local server that answers as its site did. The site itself, api.myip.com, wasn't answering anyone on 23rd December 2026 : try it again.)
 
 ### 11. Speed on the board
 

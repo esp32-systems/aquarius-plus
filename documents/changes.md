@@ -4,6 +4,14 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 10 : networking
+
+- Programs can open `http://`, `https://` and `tcp://` addresses, on the PC and the board. The board uses its Ethernet socket.
+- The menu shows the network's address, or what is wrong, and turns it off. It has the time zone too.
+- The board's clock is set from the network, so `DATETIME$` and the dates of files are right.
+- The program is too big for ESP-IDF's usual 1MB, so `partitions.csv` gives it 8MB of the flash.
+- A `control.py` command that took over 10 seconds lost the connection. It doesn't now.
+
 ### Phase 9 : the menu
 
 - Print Screen opens the menu : reset, speed, video timing, input settings, a cartridge, and saving the text screen. The settings are kept in `aqplus.cfg` on the storage.
