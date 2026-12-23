@@ -21,7 +21,8 @@
 #define REPEAT_DELAY    (480)                                                       // ms before a held key repeats,
 #define REPEAT_RATE     (48)                                                        // then ms between repeats.
 #define TYPE_SIZE       (4096)                                                      // The most AQType() can have waiting
-#define TYPE_POLLS      (4)                                                         // Looks for a key, finding none, before each
+#define TYPE_POLLS      (6)                                                         // Looks for a key, finding none, before each,
+#define TYPE_GAP        (600)                                                       // no more than this many T-states apart
 #define MOD_SHIFT       (KEY_MOD_LSHIFT|KEY_MOD_RSHIFT)
 #define MOD_CTRL        (KEY_MOD_LCTRL|KEY_MOD_RCTRL)
 
@@ -97,9 +98,13 @@ uint8_t AQKeyboardRead(uint8_t rows) {
  */
 uint8_t AQKeyBufferRead(void) {
     uint8_t c = AQKeyBufferPeek();
-    if (c == 0 && typeStart < typeLength && ++polls >= TYPE_POLLS) {                // Something is waiting for a key (one that
-        c = typing[typeStart++];                                                    // only empties the buffer stops at the first
-    }                                                                               // 0), so type the next.
+    if (c == 0 && typeStart < typeLength) {                                         // Type the next, if something is waiting
+        static uint64_t lastPoll = 0;                                               // for a key : it looks again and again.
+        uint64_t now = AQGetStatistics()->cycles;                                   // (BASIC also looks, for CTRL-C, between
+        if (now - lastPoll > TYPE_GAP) polls = 0;                                   // statements, and would lose it.)
+        lastPoll = now;
+        if (++polls >= TYPE_POLLS) c = typing[typeStart++];
+    }
     if (c != 0) polls = 0;
     if (readIndex != writeIndex) readIndex = (readIndex + 1) % BUFFER_SIZE;
     return c;

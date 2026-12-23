@@ -12,7 +12,7 @@
 #include <string.h>
 #include "aqvideo_module_local.h"
 
-uint8_t aqvRAM[AQV_VRAM_SIZE];
+uint8_t aqvRAM[AQV_VRAM_SIZE] __attribute__((aligned(4)));
 uint8_t aqvCharacters[AQV_CHRAM_SIZE];
 //
 //      The text RAM is 2048 pairs of a character and its colours. In 40 columns the Z80 sees

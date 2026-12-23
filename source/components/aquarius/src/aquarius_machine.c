@@ -47,8 +47,8 @@ static uint8_t unwanted[BLOCK];                                                 
 
 //
 //      The tables. A pointer is to where address 0 would be, so the whole address is added to
-//      it, not just the low 10 bits. A NULL in the write table is a write to both the text RAM
-//      and the video or character RAM (_WriteBoth()).
+//      it, not just the low 10 bits. A NULL in the write table is a write to memory that is shown
+//      (_WriteVideo()).
 //
 static uint8_t *readBlocks[64],*writeBlocks[64];
 
@@ -107,9 +107,10 @@ static void KEEPINRAM(_SetBank)(int bank) {
         if (page >= RAM_PAGE && readOnly && !(overlay && i >= 14)) write = unwanted; // Read only is only for RAM, and not
         if (overlay && (i == 12 || i == 13)) {                                      // for $3800-$3FFF with overlay.
             uint8_t *text = AQVTextWindow(i - 12);                                  // $3000-$37FF, the text RAM
-            if (page == VIDEO_PAGE || page == CHARACTER_PAGE) write = NULL;         // (Writes go to both, the page is read.)
-            else read = write = text;
+            if (page != VIDEO_PAGE && page != CHARACTER_PAGE) read = text;          // (With those the page is read, and
+            write = NULL;                                                           // writes go to both.)
         }
+        if (page == VIDEO_PAGE || page == CHARACTER_PAGE) write = NULL;
         int n = bank * 16 + i,base = n * BLOCK;
         readBlocks[n] = read - base;
         writeBlocks[n] = (write == NULL) ? NULL : write - base;
@@ -120,23 +121,27 @@ static void _SetAllBanks(void) {
     for (int i = 0;i < 4;i++) _SetBank(i);
 }
 
-/**
- * @brief      A write to the text RAM, over the video or character RAM.
- */
-static void _WriteBoth(uint16_t address,uint8_t data) {
-    int offset = address & (AQ_PAGE_SIZE - 1);
-    AQVTextWindow((offset - 0x3000) / BLOCK)[offset % BLOCK] = data;
-    if ((banks[address >> 14] & 0x3F) == VIDEO_PAGE) AQVMemory()[offset] = data;
-    else AQVCharacterMemory()[offset & (AQV_CHRAM_SIZE - 1)] = data;
-}
-
 static inline __attribute__((always_inline)) uint8_t _Read(uint16_t address) {
     return readBlocks[address / BLOCK][address];
 }
 
+/**
+ * @brief      A write to the text, video or character RAM. The lines before it are drawn first,
+ *             as on the board that is done a little later, by core 1.
+ */
+static void KEEPINRAM(_WriteVideo)(uint16_t address,uint8_t data) {
+    int offset = address & (AQ_PAGE_SIZE - 1),page = banks[address >> 14] & 0x3F;
+    if (_Read(address) == data && !(banks[address >> 14] & 0x40)) return;           // No change
+    AQVWaitForLines();
+    if ((banks[address >> 14] & 0x40) && offset >= 0x3000 && offset < 0x3800)       // The text RAM, and what is under it
+        AQVTextWindow((offset - 0x3000) / BLOCK)[offset % BLOCK] = data;            // (but RAM isn't written).
+    if (page == VIDEO_PAGE) AQVMemory()[offset] = data;
+    if (page == CHARACTER_PAGE) AQVCharacterMemory()[offset & (AQV_CHRAM_SIZE - 1)] = data;
+}
+
 static inline __attribute__((always_inline)) void _Write(uint16_t address,uint8_t data) {
     uint8_t *block = writeBlocks[address / BLOCK];
-    if (__builtin_expect(block != NULL,1)) block[address] = data; else _WriteBoth(address,data);
+    if (__builtin_expect(block != NULL,1)) block[address] = data; else _WriteVideo(address,data);
 }
 
 uint8_t AQReadMemory(uint16_t address) { return _Read(address); }

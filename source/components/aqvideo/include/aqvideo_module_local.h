@@ -54,6 +54,13 @@ extern uint8_t aqvRAM[AQV_VRAM_SIZE];
 extern uint8_t aqvCharacters[AQV_CHRAM_SIZE];
 extern uint8_t aqvText[2048],aqvTextColours[2048];                                  // The text RAM is 2048 pairs.
 
+//
+//      Everything is two pixels wide, unless there is 80 column text.
+//
+static inline bool AQVIsDouble(const AQVSTATE *s) {
+    return !(s->columns80 && (s->control & AQV_TEXT));
+}
+
 int AQVRenderLine(const AQVSTATE *s,int line,uint8_t *out);                         // To palette entries, returns the width
 void AQVOutputInitialise(void);
 void AQVOutputLine(const AQVSTATE *s,bool changed,int line);                        // Draw it, and put it on the display.

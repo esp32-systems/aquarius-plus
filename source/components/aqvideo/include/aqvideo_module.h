@@ -55,4 +55,14 @@ void AQVDrawLine(void);
 void AQVSetWide(bool wide);                                                         // The 704 x 480 timing, not 640 x 480
 bool AQVIsWide(void);
 void AQVRedrawAll(void);                                                            // Something else drew on the display.
+
+typedef struct {
+    uint64_t cycles;                                                                // The processor's, all the lines together
+    uint64_t making;                                                                // Of those, making the line ; the rest is the display
+    uint32_t lines,slowest;                                                         // How many lines ; the most cycles one took
+    uint32_t cyclesPerUs;                                                           // 0 on the PC : not measured
+} AQVLINETIMES;
+
+void AQVGetLineTimes(AQVLINETIMES *t);                                              // Since the last call
+void AQVWaitForLines(void);                                                         // Before a change to the memory above
 void AQVGetText(uint8_t *text,uint8_t *colours,int *columns,int *rows);             // The text screen, as it is shown

@@ -50,6 +50,8 @@
 //      TYPE [data]                 OK <n> : type these characters ; n are waiting to be
 //      SCREEN                      OK <columns> <rows> <data> : the text screen's characters
 //      STATS                       OK <us> <T-states> <us busy> <frames> <drawn> <free memory>
+//      LINETIMES                   OK <cycles> <lines> <slowest> <cycles per us> <making> :
+//                                  drawing (making is part of cycles), since the last LINETIMES (the board)
 //      TASKS                       OK <name>:<core>:<us>, ... since the last TASKS (the board)
 //      LINE <y>                    OK <count><colour>... : a line of the display (720), count 3
 //                                  digits, colour 6 (red, green, blue) ; or = as the one above
@@ -416,6 +418,13 @@ static void _Statistics(void) {
              (unsigned)COMGetFreeSystemMemory());
 }
 
+static void _LineTimes(void) {
+    AQVLINETIMES t;
+    AQVGetLineTimes(&t);
+    snprintf(reply,LINE_SIZE,"OK %llX %X %X %X %llX",(unsigned long long)t.cycles,(unsigned)t.lines,(unsigned)t.slowest,(unsigned)t.cyclesPerUs,
+             (unsigned long long)t.making);
+}
+
 static void _Tasks(void) {
     static COMTASKTIME tasks[24];
     int count = COMGetTaskTimes(tasks,24);
@@ -503,6 +512,7 @@ static void _Execute(void) {
     else if (strcmp(word,"TYPE") == 0) _Type();
     else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"STATS") == 0) _Statistics();
+    else if (strcmp(word,"LINETIMES") == 0) _LineTimes();
     else if (strcmp(word,"TASKS") == 0) _Tasks();
     else if (strcmp(word,"LINE") == 0) _Line();
     else _Error("unknown command",0);

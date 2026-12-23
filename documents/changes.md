@@ -4,6 +4,13 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 6 : graphics
+
+- Tiles, both bitmaps, sprites and priority are tested against the model, on the PC and the board.
+- A write to the video's memory waits for the lines before it to be drawn, so changes in the middle of the picture are exact on the board too.
+- Lines are drawn 4 pixels at a time, and 320 wide where they can be. `control.py`'s `bench` and `cores` show how long a line takes, and `source/tests/video/speed.py` measures the worst.
+- Typing (`-type`, `control.py type`) waits until something is waiting for a key.
+
 ### Phase 5 : text and the keyboard
 
 - plusBASIC works, with files, on the PC and the board.

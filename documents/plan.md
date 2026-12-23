@@ -241,13 +241,13 @@ They come early because they are how everything after is tested.
 
 ### 6. Graphics
 
-- [ ] The tilemap, with scrolling and flips.
-- [ ] The 1bpp bitmap.
-- [ ] The 4bpp bitmap.
-- [ ] Sprites : 8 and 16 high, flips, partly off the left.
-- [ ] Priority, between tiles, sprites and text in front or behind.
-- [ ] On the board, a line is drawn on core 1 from a copy of its registers. Video RAM can change meanwhile, so what it needs is copied, or the drawing is kept within the line : to be decided by measuring.
-- [ ] **Done when** a test program for each mode and each priority case matches pictures worked out by hand from the rules above, and the graphics demos look right.
+- [x] The tilemap, with scrolling and flips.
+- [x] The 1bpp bitmap.
+- [x] The 4bpp bitmap.
+- [x] Sprites : 8 and 16 high, flips, partly off the left.
+- [x] Priority, between tiles, sprites and text in front or behind.
+- [x] On the board, a line is drawn on core 1 from a copy of its registers. Video RAM can change meanwhile, so what it needs is copied, or the drawing is kept within the line : to be decided by measuring.
+- [x] **Done when** a test program for each mode and each priority case matches pictures worked out by hand from the rules above, and the graphics demos look right.
 
 ### 7. Sound
 

@@ -15,7 +15,7 @@
 //
 //      On the board a task on core 1 does all that, while core 0 carries on with the Z80. Core
 //      0 queues each line with a copy of the registers (only made when they have changed). The
-//      memory isn't copied, so a change to it may show up to LINES lines early.
+//      memory isn't copied : a write to it waits until the lines before it are drawn.
 //
 //      Anything else that draws on the display gets it from DSPGetFrameBuffer(), which waits
 //      for the lines queued here first (DSPSetWait()).
@@ -25,6 +25,7 @@
 #include "aqvideo_module_local.h"
 
 static uint32_t lineHash[AQV_VISIBLE];                                              // What is on the display.
+static AQVLINETIMES times;                                                          // How long drawing takes
 static volatile bool redrawAll = false;                                             // Forget it.
 
 //
@@ -38,6 +39,18 @@ static volatile bool redrawAll = false;                                         
     (p)[2] = (_c >> 16) | ((d) << 8); \
 }
 
+//
+//      Time the making of a line, on the board.
+//
+#ifdef RUNTIME
+#define RENDER_START()
+#define RENDER_END()
+#else
+#include "esp_cpu.h"
+#define RENDER_START()  uint32_t _start = esp_cpu_get_cycle_count()
+#define RENDER_END()    times.making += esp_cpu_get_cycle_count() - _start
+#endif
+
 _Static_assert(AQV_VISIBLE * 3 == DSP_HEIGHT,"The lines fill the display");
 
 /**
@@ -49,7 +62,10 @@ _Static_assert(AQV_VISIBLE * 3 == DSP_HEIGHT,"The lines fill the display");
 static void KEEPINRAM(_Output)(const AQVSTATE *s,int line) {
     static uint32_t pixels[LINE_WIDTH / 4];
     if (line == 0 && redrawAll) { redrawAll = false;memset(lineHash,0,sizeof(lineHash)); }
+    RENDER_START();
     int width = AQVRenderLine(s,line,(uint8_t *)pixels);
+    RENDER_END();
+    bool isDouble = AQVIsDouble(s);
     uint32_t h1 = 2166136261u ^ width,h2 = 0x811C9DC5u ^ 0x5A5A;                    // FNV-1a, in two halves so that the
     for (int i = 0;i < width / 4;i += 2) {                                          // multiplies overlap,
         h1 = (h1 ^ pixels[i]) * 16777619u;h1 ^= h1 >> 15;
@@ -64,13 +80,22 @@ static void KEEPINRAM(_Output)(const AQVSTATE *s,int line) {
     lineHash[line] = hash;
 
     uint8_t *row = DSPRowBuffer();                                                  // Built here (internal RAM), then copied.
-    int outWidth = width * 3 / 2,left = (DSP_WIDTH - outWidth) / 2;
+    int outWidth = isDouble ? width * 3 : width * 3 / 2,left = (DSP_WIDTH - outWidth) / 2;
     memset(row,0,left * DSP_BYTES_PER_PIXEL);
     memset(row + (left + outWidth) * DSP_BYTES_PER_PIXEL,0,(DSP_WIDTH - left - outWidth) * DSP_BYTES_PER_PIXEL);
     uint32_t *p = (uint32_t *)(row + left * DSP_BYTES_PER_PIXEL);
     const uint8_t *entry = (const uint8_t *)pixels;
     const uint32_t *colours = s->colours;
-    for (int i = 0;i < width;i += 8) {                                              // 2 pixels to 3 : 8 to 12
+    if (isDouble) {                                                                 // Each is 3 of the display's.
+        for (int i = 0;i < width;i += 4) {
+            uint32_t c0 = colours[entry[0]],c1 = colours[entry[1]],c2 = colours[entry[2]],c3 = colours[entry[3]];
+            PACK4(p,c0,c0,c0,c1);
+            PACK4(p + 3,c1,c1,c2,c2);
+            PACK4(p + 6,c2,c3,c3,c3);
+            entry += 4;p += 9;
+        }
+    }
+    for (int i = 0;i < width && !isDouble;i += 8) {                                 // 2 to 3 : 8 to 12
         uint32_t c0 = colours[entry[0]],c1 = colours[entry[1]],c2 = colours[entry[2]],c3 = colours[entry[3]];
         uint32_t c4 = colours[entry[4]],c5 = colours[entry[5]],c6 = colours[entry[6]],c7 = colours[entry[7]];
         PACK4(p,c0,c0,c1,c2);
@@ -103,6 +128,13 @@ void AQVOutputLine(const AQVSTATE *s,bool changed,int line) {
     _Output(s,line);
 }
 
+void AQVWaitForLines(void) {
+}
+
+void AQVGetLineTimes(AQVLINETIMES *t) {
+    *t = times;
+}
+
 #else
 
 // *******************************************************************************************
@@ -113,6 +145,7 @@ void AQVOutputLine(const AQVSTATE *s,bool changed,int line) {
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_rom_sys.h"
 
 #define OUTPUT_CORE     (1)
 #define OUTPUT_PRIORITY (3)                                                         // Below the sound's and USB's : they
@@ -134,7 +167,11 @@ static void KEEPINRAM(_OutputTask)(void *arg) {
     while (true) {
         while (GET(tail) != GET(head)) {
             int n = tail % LINES;
+            uint32_t start = esp_cpu_get_cycle_count();
             _Output(lines[n].state,lines[n].line);
+            uint32_t cycles = esp_cpu_get_cycle_count() - start;
+            times.cycles += cycles;times.lines++;
+            if (cycles > times.slowest) times.slowest = cycles;
             SET(tail,tail + 1);
         }
         SET(sleeping,true);                                                         // None : sleep, unless one came just now
@@ -144,10 +181,20 @@ static void KEEPINRAM(_OutputTask)(void *arg) {
 }
 
 /**
- * @brief      Wait until all the lines have been output (the frame buffer is wanted).
+ * @brief      Wait until all the lines have been output : the memory they are drawn from is about to
+ *             change, or the frame buffer is wanted.
  */
-static void _WaitForLines(void) {
+void KEEPINRAM(AQVWaitForLines)(void) {
     while (GET(tail) != GET(head)) { }
+}
+
+/**
+ * @brief      How long lines have taken since the last time this was called. (The slowest may
+ *             have been interrupted, by the sound or USB.)
+ */
+void AQVGetLineTimes(AQVLINETIMES *t) {
+    *t = times;t->cyclesPerUs = esp_rom_get_cpu_ticks_per_us();
+    memset(&times,0,sizeof(times));                                                 // (May lose a line : it doesn't matter.)
 }
 
 /**
@@ -156,7 +203,7 @@ static void _WaitForLines(void) {
 void AQVOutputInitialise(void) {
     if (task != NULL) return;
     xTaskCreatePinnedToCore(_OutputTask,"video",4096,NULL,OUTPUT_PRIORITY,&task,OUTPUT_CORE);
-    DSPSetWait(_WaitForLines);
+    DSPSetWait(AQVWaitForLines);
 }
 
 /**

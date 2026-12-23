@@ -384,9 +384,10 @@ def Measure(link,seconds,speed,cores):
     link.Command("SPEED","{0:X}".format(speed))
     try:
         time.sleep(1)                                                           # (Settle.)
-        a = Stats(link);Tasks(link)
+        a = Stats(link);Tasks(link);link.Command("LINETIMES")
         time.sleep(seconds)
         b = Stats(link);tasks = Tasks(link)
+        lines = [int(n,16) for n in link.Command("LINETIMES").split()]
     finally:
         link.Command("SPEED","{0:X}".format(old))
         if paused:
@@ -397,6 +398,9 @@ def Measure(link,seconds,speed,cores):
         frames * 1e6 / us,frames * 1e6 / us / FRAME_RATE,drawn * 1e6 / us))
     print("  Z80             : {0:.2f}MHz".format(cycles / us))
     print("  The machine     : {0:.1f}% of core 0, and of the rest, control, USB and waiting".format(busy * 100 / us))
+    if lines[1] and lines[3]:
+        print("  Drawing a line  : {0:.1f}us, {1:.1f}us of it to make it, the slowest {2:.1f}us (it is shown for 63.6us)".format(
+            lines[0] / lines[1] / lines[3],lines[4] / lines[1] / lines[3],lines[2] / lines[3]))
     print("  Memory free     : {0}K on the chip".format(b[5] // 1024))
     if cores:
         if not tasks:

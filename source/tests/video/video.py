@@ -39,6 +39,9 @@ class Model:
         self.text = [0] * 4096                                                  # Characters then colours, as in 80 columns
         self.font = [0] * 2048
         self.palette = list(PALETTE)
+        self.ram = [0] * 16384
+        self.scroll = (0,0)
+        self.sprites = [(0,0,0,0)] * 64                                         # X, Y, pattern (9 bits), attributes
 
     def Text(self,x,y):                                                         # x 0-639, y -16 to 223 : a palette entry
         if not self.control & TEXT:
@@ -63,7 +66,7 @@ class Model:
 
     def Rows(self):                                                             # As control.Picture()'s
         colours = [self.Colour(i) for i in range(64)]
-        rows = []
+        rows,self.lineY = [],None
         for line in range(240):
             y = line - 16
             pixels = [colours[self.Pixel(x,y)] for x in range(640)]
@@ -71,8 +74,60 @@ class Model:
             rows += [row] * 3
         return rows
 
+    def Pattern(self,number,x,y,palette):                                       # One pixel of a tile or sprite
+        b = self.ram[number * 32 + y * 4 + x // 2]
+        return palette << 4 | (b & 15 if x & 1 else b >> 4)
+
+    def Background(self,x,y):                                                   # x 0-319 : a palette entry, and priority
+        mode = self.control & 6
+        if mode == BITMAP1:
+            colour = self.ram[0x2000 + y // 8 * 40 + x // 8]
+            return 16 | (colour >> 4 if self.ram[y * 40 + x // 8] & (0x80 >> x % 8) else colour & 15),False
+        if mode == BITMAP4:
+            b = self.ram[y * 80 + x // 4]
+            return 16 | (b & 15 if x & 2 else b >> 4),False
+        mapX = (x + (self.scroll[0] if mode == TILES else self.scroll[0] & ~7)) & 511
+        mapY = (y + self.scroll[1]) & 255
+        at = (mapY // 8 * 64 + mapX // 8) * 2
+        entry = self.ram[at] | self.ram[at + 1] << 8
+        palette = entry >> 12 & 3
+        if mode == 0:
+            return palette << 4,False
+        pixel = self.Pattern(entry & 511,7 - mapX % 8 if entry & 0x200 else mapX % 8,
+                             7 - mapY % 8 if entry & 0x400 else mapY % 8,palette)
+        return pixel,(entry & 0x4000) != 0 and (pixel & 15) != 0
+
+    def Graphics(self,y):                                                       # A line of 320 palette entries
+        line = [self.Background(x,y) for x in range(320)]
+        if self.control & SPRITES:
+            for sx,sy,pattern,attributes in self.sprites:
+                height = 16 if attributes & 8 else 8
+                row = (y - sy) & 255
+                if not attributes & 0x80 or row >= height:
+                    continue
+                if attributes & 4:
+                    row = height - 1 - row
+                for i in range(8):
+                    x = (sx + i) & 511
+                    if x < 320:
+                        pixel = self.Pattern(pattern ^ (row >> 3),7 - i if attributes & 2 else i,row & 7,attributes >> 4 & 3)
+                        front = (attributes & 0x40) != 0
+                        if pixel & 15 and (front or not line[x][1]):
+                            line[x] = (pixel,front)
+        return [entry for entry,_ in line]
+
     def Pixel(self,x,y):
-        return self.Text(x,y)
+        text = self.Text(x,y)
+        if not 0 <= y < 200:
+            return text
+        if y != self.lineY:                                                     # Keep the line, as it is slow to make
+            self.lineY,self.line = y,self.Graphics(y)
+        graphics = self.line[x // 2]
+        if not self.control & TEXT:
+            return graphics
+        if self.control & TEXTFRONT:
+            return text if text else graphics
+        return graphics if graphics & 15 else text
 
 # *******************************************************************************************
 #
@@ -107,6 +162,12 @@ def Send(m):                                                                    
     for i,c in enumerate(m.palette):
         Out(0xEA,i * 2);Out(0xEB,c & 255)
         Out(0xEA,i * 2 + 1);Out(0xEB,c >> 8)
+    if m.control & 0x1E:                                                        # Graphics : the video RAM, and all else
+        control.WriteMemory(link,0x14,0,bytes(m.ram))
+        Out(0xE1,m.scroll[0] & 255);Out(0xE2,m.scroll[0] >> 8);Out(0xE3,m.scroll[1])
+        for i,(x,y,pattern,attributes) in enumerate(m.sprites if m.control & SPRITES else []):
+            for port,value in enumerate((i,x & 255,x >> 8,y,pattern & 255,attributes | pattern >> 8)):
+                Out(0xE4 + port,value)
     Out(0xE0,m.control)
 
 def Compare(name,m):
@@ -163,7 +224,81 @@ def Palette():
         m.text,m.font,m.palette = Random(4096),Random(2048),[random.randrange(4096) for _ in range(64)]
         Compare("random palette {0}".format(i),m)
 
-PARTS = { "text40":Text40,"text80":Text80,"palette":Palette }
+def RandomGraphics(mode):                                                       # Its own colours, so any mistake shows
+    m = Model()
+    m.control = mode
+    m.palette = random.sample(range(4096),64)
+    m.font,m.text = Random(2048),[c if random.randrange(2) else c & random.choice((0x0F,0xF0,0)) for c in Random(4096)]
+    m.ram = [b & random.choice((0xFF,0xFF,0x0F,0xF0,0)) for b in Random(16384)]  # Plenty of colour 0
+    m.scroll = (random.randrange(512),random.randrange(256))
+    return m
+
+def RandomSprites(m,extra = 0):                                                 # Some off each edge, and some overlapping
+    edges = [(-3,20),(-7,60),(505,90),(316,40),(319,100),(320,120),(100,250),(140,255),(150,197),(-4,252)]
+    for i in range(64):
+        x,y = edges[i] if i < len(edges) else (random.randrange(330),random.randrange(200)) if i < 40 else \
+              (150 + random.randrange(40),80 + random.randrange(40))
+        m.sprites[i] = (x & 511,y & 255,random.randrange(512),random.randrange(0,256,2) | (0x80 if i % 8 else 0) | extra)
+
+def Tiles():
+    for i,scroll in enumerate([(0,0),(1,0),(7,1),(8,8),(511,255),(200,60),(5,199)]):
+        m = RandomGraphics(TILES)
+        m.scroll = scroll
+        Compare("tiles, scrolled by {0},{1}".format(*scroll),m)
+
+def Bitmap1():
+    for i in range(3):
+        Compare("1 bit bitmap {0}".format(i),RandomGraphics(BITMAP1))           # (Scrolling must not matter.)
+
+def Bitmap4():
+    for i in range(3):
+        Compare("4 bit bitmap {0}".format(i),RandomGraphics(BITMAP4))
+
+def Sprites():
+    for name,mode,extra in (("8 or 16 high",0,0),("over a bitmap",BITMAP4,0),("over the other",BITMAP1,0),("flipped",0,6),("16 high",0,8)):
+        m = RandomGraphics(SPRITES|mode)
+        RandomSprites(m,extra)
+        Compare("sprites, " + name,m)
+
+def Priority():                                                                 # Every mixture
+    for text in (TEXT,TEXT|TEXTFRONT,TEXT|COLUMNS80,TEXT|TEXTFRONT|COLUMNS80,TEXTFRONT):
+        for graphics in (TILES,SPRITES,TILES|SPRITES,BITMAP1|SPRITES,BITMAP4|SPRITES) + ((0,) if text & TEXTFRONT else ()):
+            m = RandomGraphics(text|graphics)
+            RandomSprites(m)
+            Compare("priority, VCTRL ${0:02X}".format(text|graphics),m)
+
+#
+#       A program changes the character RAM in the middle of the picture, while core 1 is still
+#       drawing : what is above must not change, and what is below must.
+#
+def Changes():
+    global failed,passed
+    m = Model()
+    m.text = [0] * 1024 + [0x70] * 1024 + [0] * 2048                            # All character 0, white on black
+    m.palette[0],m.palette[7] = 0,0xFFF
+    for first,last in ((100,200),(17,40),(150,151)):
+        Send(m)
+        Out(0xF3,0x15)
+        code = b""
+        for line,data in ((first,0xFF),(last,0)):                               # IN A,(VLINE) : CP line : JR NZ : LD A,data
+            code += bytes((0xDB,0xEC,0xFE,line,0x20,0xFA,0x3E,data))
+            for row in range(8):                                                # LD ($C000+row),A
+                code += bytes((0x32,row,0xC0))
+        code += b"\x18" + bytes((256 - len(code) - 2,))
+        control.WriteMemory(link,None,0x200,code)
+        link.Command("SETREG","PC","200")
+        link.Command("RUN","4");control.WaitFrames(link,10)
+        picture = control.Picture(link)
+        lit = [i for i in range(240) if picture[i * 3][640*3:640*3+3] == b"\xFF\xFF\xFF"]
+        ok = lit and 0 <= lit[0] - first <= 2 and 0 <= lit[-1] + 1 - last <= 2 and len(lit) == lit[-1] - lit[0] + 1
+        if not ok:
+            print("FAIL changes at lines {0} and {1} : lit is {2}".format(first,last,(lit[0],lit[-1],len(lit)) if lit else "none"))
+        passed,failed = passed + bool(ok),failed + (not ok)
+        Out(0xF3,0x3F)
+        link.Command("SETREG","PC","100")
+
+PARTS = { "text40":Text40,"text80":Text80,"palette":Palette,"tiles":Tiles,"bitmap1":Bitmap1,"bitmap4":Bitmap4,
+          "sprites":Sprites,"priority":Priority,"changes":Changes }
 
 def Main():
     global link
