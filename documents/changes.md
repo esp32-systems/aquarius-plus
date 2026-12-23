@@ -9,6 +9,7 @@ What has changed, newest first ; `git log` has the details.
 - Gamepads work the two hand controllers : the stick or D-pad is the disc, and A, B, X, Y and the shoulders are K1 to K6. The keyboard can be the first one (the menu will choose it).
 - Programs can read a gamepad's sticks, triggers and buttons, and the mouse. On the PC the mouse follows the pointer.
 - Escape is Ctrl and C in the key matrix, as on the real one.
+- `inputtest.aqx` (in `source/tests/input`) shows every key, the mouse and the pads as they are used. `make live` there runs it on the board, and lists what is seen to work.
 
 ### Phase 7 : sound
 

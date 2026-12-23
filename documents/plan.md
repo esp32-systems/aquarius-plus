@@ -263,6 +263,8 @@ They come early because they are how everything after is tested.
 - [x] The gamepad component extended to sticks, triggers and shoulders, for `GETGAMECTRL`.
 - [x] `GETMOUSE` : 0-319 by 0-199, buttons and wheel.
 - [x] **Done when** JetPac or another game plays with a pad, and the `mouse.bas` demo works.
+- [x] A program that shows every key, the mouse and the pads as they are used (`source/tests/input/inputtest.asm`), running on the board.
+- [ ] The real keyboard, mouse and pad tried with it, on the board.
 
 ### 9. The menu
 
