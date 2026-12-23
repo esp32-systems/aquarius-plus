@@ -171,7 +171,105 @@ def TCP():
                         ("tcp://{0}:80x".format(address),PARAMETER),("tcp://{0}:65536".format(address),PARAMETER),("tcp://nowhere.invalid:80",NOTFOUND)):
         Check(name,Open(name),wanted)
 
-PARTS = { "late":Late,"tcp":TCP }
+BIG = bytes(i * 13 + (i >> 8) & 255 for i in range(300000))
+HTML = b"<html>Hello</html>\n"
+
+def Web():                                                                      # A web server, and what it was asked
+    import http.server
+    asked = []
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self,*args):
+            pass
+        def do_GET(self):
+            asked.append((self.path,self.headers.get("User-Agent")))
+            name = self.path[1:]
+            if name == "chunked":
+                self.send_response(200);self.send_header("Transfer-Encoding","chunked");self.end_headers()
+                for i in range(0,5000,1000):
+                    self.wfile.write(b"3E8\r\n" + BIG[i:i + 1000] + b"\r\n")
+                self.wfile.write(b"0\r\n\r\n")
+                return
+            if name == "slow":                                                  # In two halves, a second apart
+                self.send_response(200);self.send_header("Content-Length","10");self.end_headers()
+                self.wfile.write(b"01234");self.wfile.flush();time.sleep(1);self.wfile.write(b"56789")
+                return
+            if name == "never":                                                 # Nothing at all
+                time.sleep(20)
+                return
+            if name == "short":                                                 # It says 100, and stops after 10
+                self.send_response(200);self.send_header("Content-Length","100");self.end_headers()
+                self.wfile.write(b"0123456789");self.close_connection = True
+                return
+            data = { "hello":HTML,"big":BIG,"empty":b"" }.get(name.split("?")[0],b"An error page")
+            status = 200 if name.split("?")[0] in ("hello","big","empty") else int(name) if name.isdigit() else 404
+            self.send_response(status)
+            if status == 302:
+                self.send_header("Location","/hello")
+            self.send_header("Content-Length",str(len(data)));self.end_headers()
+            self.wfile.write(data)
+    server = http.server.ThreadingHTTPServer(("",0),Handler)
+    server.daemon_threads = True
+    server.handle_error = lambda request,client: None                           # (Those we hang up on)
+    threading.Thread(target = server.serve_forever,daemon = True).start()
+    return server,asked
+
+def HTTP():
+    link.Command("PAUSE")
+    server,asked = Web()
+    base = "http://{0}:{1}/".format(address,server.server_address[1])
+    n = Open(base + "hello?a=1&b=2")
+    Check("opens",n,0)
+    Check("what was asked",asked,[("/hello?a=1&b=2","ESP32 HTTP Client/1.0")])
+    Check("some",Read(n,6),HTML[:6])
+    Check("the rest",Read(n,1000),HTML[6:])
+    Check("then 0",(Read(n,10),Read(n,10)),(b"",b""))
+    Check("write",Write(n,b"x"),OTHER)
+    for name,r in (("SEEK",ESP(SEEK,n,0,0,0,0)),("TELL",ESP(TELL,n)),("LSEEK",ESP(LSEEK,n,0,0,0,0,0)),("READLINE",ESP(READLINE,n,80,0))):
+        Check(name,r[0],OTHER)
+    Check("STAT",ESP(STAT,*(base + "hello").encode(),0)[0],OTHER)
+    Check("close",(Close(n),Close(n)),(0,PARAMETER))
+    for flags in (1,2,8,9):
+        Check("flags {0}".format(flags),Open(base + "hello",flags),OTHER)
+    for name,wanted in (("none",NOTFOUND),("404",NOTFOUND),("403",OTHER),("500",OTHER),("302",OTHER),("204",OTHER)):
+        Check("status " + name,Open(base + name),wanted)
+    n = Open(base + "empty");Check("empty",(n,Read(n,10)),(0,b""));Close(n)
+    n,data = Open(base.replace("http","HTTP") + "big"),b""
+    while len(data) < len(BIG):
+        d = Read(n,2000)
+        if not d or isinstance(d,int):
+            break
+        data += d
+    Check("300K",(data == BIG,Read(n,1)),(True,b""));Close(n)
+    n = Open(base + "chunked");Check("chunked",ReadAll(n,5000) == BIG[:5000],True);Check("its end",Read(n,1),b"");Close(n)
+    n = Open(base + "slow");Check("slow",Read(n,10),b"0123456789");Close(n)
+    n = Open(base + "short");Check("cut short",Read(n,10),b"0123456789");Check("the error",Read(n,10) in (OTHER,b""),True);Close(n)
+    a,b = Open(base + "hello"),Open(base + "big")
+    Check("two at once",(Read(a,5),Read(b,5),Read(a,5)),(HTML[:5],BIG[:5],HTML[5:10]))
+    ESP(CLOSEALL)
+    start = time.time()
+    Check("never answers",(Open(base + "never"),time.time() - start < 12),(OTHER,True))
+    server.shutdown();server.server_close()
+    Check("nobody there",Open(base + "hello"),OTHER)
+    Check("no such name",Open("http://nowhere.invalid/"),OTHER)
+
+def HTTPS():                                                                    # The real thing : a certificate that is good, and
+    link.Command("PAUSE")                                                       # one that isn't, made here.
+    n = Open("https://example.com/")
+    Check("https",n,0)
+    Check("the page",b"<" in Read(n,200),True)
+    Close(n)
+    import ssl,subprocess,tempfile
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-keyout",d + "/k","-out",d + "/c","-days","2","-subj","/CN=" + address],
+                       check = True,capture_output = True)
+        server,asked = Web()
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(d + "/c",d + "/k")
+        server.socket = context.wrap_socket(server.socket,server_side = True,do_handshake_on_connect = False)
+        Check("a certificate nobody signed",Open("https://{0}:{1}/hello".format(address,server.server_address[1])),OTHER)
+        server.shutdown();server.server_close()
+
+PARTS = { "late":Late,"tcp":TCP,"http":HTTP,"https":HTTPS }
 
 def Main():
     global link,address

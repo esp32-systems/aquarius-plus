@@ -586,8 +586,8 @@ void CTLUpdate(void) {
         if (c == '\n' || c == '\r') {
             command[commandLength] = '\0';
             if (commandLength > 0) {
-                lastCommand = COMClock();
                 _Execute();
+                lastCommand = COMClock();                                           // (Afterwards, as some take a while.)
             }
             commandLength = 0;
         } else if (commandLength < LINE_SIZE - 1) {
