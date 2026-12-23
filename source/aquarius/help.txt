@@ -2,7 +2,7 @@
   -frames <n>      run for n frames, then close
   -screenshot <file>   save the display, as a PPM file on the PC, when it closes
   -wav <file>      record the sound, instead of playing it
-  -type <text>     type text, as programs want keys ; \n is RETURN (the first screen wants one)
+  -type <text>     type text, as programs want keys ; \n is RETURN
   -run <file>      type RETURN, then RUN "<file>"
   -test <file>     run a test program, a file on the PC, instead of the ROMs : port $D0
                    prints a character, and $D1 ends with that exit code

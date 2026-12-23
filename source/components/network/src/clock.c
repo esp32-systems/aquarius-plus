@@ -48,9 +48,13 @@ int NETGetZone(void) { return zone; }
 const char *NETGetZoneName(void) { return zones[zone].name; }
 
 /**
- * @brief      Start setting the clock, whenever there is a network. lwIP's task does it.
+ * @brief      Set the clock, now and every hour. lwIP's task does it. Call this each time there is
+ *             an address : asked for before that it fails, and is a long time trying again.
  */
 void NETStartClock(void) {
+    static bool isStarted = false;
+    if (isStarted) { esp_netif_sntp_start();return; }                               // (It asks again at once)
+    isStarted = true;
     esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
     if (esp_netif_sntp_init(&config) != ESP_OK) LOG("The clock can't be set");
 }

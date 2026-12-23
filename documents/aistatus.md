@@ -8,11 +8,13 @@ Keep it up to date : at the end of each phase, and when you finish a piece of wo
 
 An emulator of the Aquarius+ (https://github.com/fvdhoef/aquarius-plus) : a Z80, 512K of RAM, text, tiles, bitmaps and sprites, two AY-3-8910s, and an ESP32 that gives it files and the network. It is to run on the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card) and, from the same code, on a PC with SDL3. Only the hardware layer differs. It is C, with Python scripts.
 
-The owner is Paul Robson. The repository is local : there is nowhere it is pushed to.
+`gettingstarted.md` is how to use it, `components/` has each part, and `scripts/README.md` all the tests.
+
+The owner is Paul Robson. The `pascal` directory isn't part of this, and somebody else's work goes on there : leave it alone, and don't commit it (so no `git add -A`). The repository is local : there is nowhere it is pushed to.
 
 ## Where it is now
 
-- Phases 1 to 12 are finished, but for one box each of phases 10 and 12 : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse ; the menu ; the network.
+- Phases 1 to 13 are finished, but for one box each of phases 10 and 12 : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse ; the menu ; the network.
 - **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
 - Tiles, bitmaps, sprites and priority match a model of the video, pixel by pixel. Demos and games look right (Gauntlet, JetPac, Tetris, AQcadia).
 - **A line is drawn on core 1, and a write to the video, character or text RAM waits for the lines before it** : so changes in the middle of the picture are exact. Lines are made 320 wide unless there is 80 column text.
@@ -28,7 +30,7 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 - The board's card has `/net/telnet.aqx`, `/util/myip.bas` and `/demos/ISS-Map` too, and its flash has its own layout (`source/environment/board/partitions.csv`).
 - Speed : `source/tests/speed/speed.py` measures real programs ; the figures are in `limits.md`. Waiting for memory isn't what limits the Z80 (more of it in internal RAM, or a 256K cache, make no difference).
 - Compatibility : everything tried from the SD card runs, but the two demos below. A real 64K cartridge hasn't been tried, as there isn't one here. The Valley has a title page before its first question. CP/M has one drive, `/cpm/disk-a.dsk` : other disks are copied over that name (the board's is Zork). DevStudio puts a compiled program in `out/out`.
-- Phase 13, the documents, is next. The user added phase 14, the Z80's speed, and the 64K cartridges in phase 12. There are no 64K ones on the upstream SD card.
+- Phase 14, the Z80's speed, is next. The user added phase 14, the Z80's speed, and the 64K cartridges in phase 12. There are no 64K ones on the upstream SD card.
 
 ## Not the emulator's fault
 

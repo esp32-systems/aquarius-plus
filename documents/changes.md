@@ -4,6 +4,12 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 13 : documents
+
+- `README.md`, `gettingstarted.md`, and a document for each component and script.
+- `control.py` has `cartridge` and `network`.
+- The board's clock could be seconds slow for a while after it started : it asked for the time before it had an address.
+
 ### Phase 12 : compatibility
 
 - The demos, games, cartridges, DevStudio and CP/M from the Aquarius+'s SD card were run on the PC, and a selection of them on the board. Nothing in the emulator needed changing.

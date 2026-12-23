@@ -27,7 +27,7 @@
 #define CONNECTIONS         (20)                                                    // 10 can be open ; the rest are for those
                                                                                     // forgotten, and not closed yet.
 #define THREAD_CORE         (1)
-#define THREAD_PRIORITY     (3)                                                     // Below the video, sound and USB
+#define THREAD_PRIORITY     (2)                                                     // Below the video, sound and USB
 #define THREAD_STACK        (10240)                                                 // (https:// needs a lot.)
 
 static struct {

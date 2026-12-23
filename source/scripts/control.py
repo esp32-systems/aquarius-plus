@@ -460,6 +460,8 @@ def Main():
   run <frames>                  run that many frames (59.94 a second), then pause
   speed [n]                     show or set the speed : 1-16 times, 0 flat out
   status                        paused or not, and the frame count
+  cartridge [file]              put in a cartridge from the storage, or take it out, and start again
+  network                       its state, and its address
 
   regs [reg=value ...]          show the Z80's registers, or change them
                                 (AF BC DE HL IX IY SP PC A F B C D E H L I R)
@@ -557,6 +559,14 @@ def Run(link,words,args):
         Need(words,0,1,"speed [n]")
         n = int(link.Command("SPEED",*["{0:X}".format(int(w)) for w in words]),16)
         print("Flat out" if n == 0 else "{0} times real speed".format(n))
+    elif command == "cartridge":
+        Need(words,0,1,"cartridge [file]")
+        link.Command("CARTRIDGE",*[Hex(w.encode("latin-1")) for w in words])
+        link.Command("RESET","1","1")
+    elif command == "network":
+        Need(words,0,0,"network")
+        state,address = (link.Command("NETWORK").split(" ",1) + [""])[:2]
+        print(address or ("Off","Not working","No cable","No address yet","Ready")[int(state,16)])
     elif command == "status":
         paused,left,frames = link.Command("STATUS").split()
         print("{0}, {1} frames run".format("Paused" if paused == "1" else "Running",int(frames,16)))

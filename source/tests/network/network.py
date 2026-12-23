@@ -280,7 +280,7 @@ def Clock():                                                                    
         time.sleep(0.5)
     text = r[1:-1].decode()
     print("  It says",text)
-    Check("the time",abs(time.mktime(time.strptime(text,"%Y%m%d%H%M%S")) - time.time()) < 3,True)
+    Check("the time",abs(time.mktime(time.strptime(text,"%Y%m%d%H%M%S")) - time.time()) < 1.5,True)
     name = b"/clocktest.tmp\0"
     n = ESP(OPEN,0x09,*name)[0];Write(n,b"x");Close(n)
     r = ESP(STAT,*name);ESP(0x19,*name)

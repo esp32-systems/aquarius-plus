@@ -28,3 +28,6 @@ A program that writes to the video memory all the time, while everything is show
 - The cartridge isn't remembered when the board is turned off.
 - A `tcp://` address where nobody is listening fails when it is opened. The real one opens it, and fails when it is read.
 - The board uses its Ethernet socket. It has no WiFi.
+- Files are read and written with no delay that a program can see. On a real one the ESP32 takes a little time over each byte.
+- There is no MIDI input, cassette or printer.
+- plusBASIC's own faults are here too, as it is the same ROM : v0.71p's `GET SCREEN` and `PUT SCREEN` crash, so the Horoscope demo does.

@@ -347,12 +347,12 @@ Where something looks wrong, check the FPGA source first. The upstream emulator 
 
 Written as the work goes, each ticked when it matches the finished emulator.
 
-- [ ] `README.md`
-- [ ] `gettingstarted.md`
-- [ ] `limits.md`
-- [ ] `components/*.md`
-- [ ] `scripts/*.md`
-- [ ] `aistatus.md`
+- [x] `README.md`
+- [x] `gettingstarted.md`
+- [x] `limits.md`
+- [x] `components/*.md`
+- [x] `scripts/*.md`
+- [x] `aistatus.md`
 
 ### 14. CPU speed
 

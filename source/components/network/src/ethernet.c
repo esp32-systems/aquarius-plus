@@ -53,6 +53,7 @@ static void _Event(void *unused,esp_event_base_t base,int32_t id,void *data) {
         snprintf(address,sizeof(address),IPSTR,IP2STR(&((ip_event_got_ip_t *)data)->ip_info.ip));
         state = NET_READY;
         LOG("Network : %s",address);
+        NETStartClock();
     } else if (id == IP_EVENT_ETH_LOST_IP) {
         address[0] = '\0';
         if (state == NET_READY) state = NET_NOADDRESS;
@@ -89,7 +90,6 @@ static esp_err_t _StartEthernet(void) {
     if (error == ESP_OK) error = esp_netif_attach(netif,esp_eth_new_netif_glue(handle));
     if (error == ESP_OK) error = esp_event_handler_register(ETH_EVENT,ESP_EVENT_ANY_ID,_Event,NULL);
     if (error == ESP_OK) error = esp_event_handler_register(IP_EVENT,ESP_EVENT_ANY_ID,_Event,NULL);
-    if (error == ESP_OK) NETStartClock();
     return error;
 }
 
