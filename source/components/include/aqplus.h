@@ -18,5 +18,6 @@
 #include "hid_module.h"                                                             // Mouse and gamepad
 #include "sound_module.h"                                                           // Sound output
 #include "storage_module.h"                                                         // Files : SD card or USB key
+#include "network_module.h"
 #include "aquarius_module.h"                                                        // The Aquarius+ itself
 #include "control_module.h"                                                         // Control from the PC

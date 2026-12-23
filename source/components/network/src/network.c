@@ -127,6 +127,7 @@ static int _Open(const char *name) {
     int n = 0,error = 0;
     while (n < CONNECTIONS && connections[n].open) n++;
     if (n == CONNECTIONS) return NETERR_TOOMANY;
+    if (!NETWaitReady()) return NETERR_OTHER;
     connections[n].http = NULL;
     if (strncasecmp(name,"tcp://",6) == 0) error = connections[n].socket = _TcpOpen(name);
     else connections[n].http = NETHttpOpen(name,&error);

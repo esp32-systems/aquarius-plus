@@ -38,6 +38,12 @@ typedef struct _NETREQUEST {
     struct _NETREQUEST *next;
 } NETREQUEST;
 
+typedef enum { NET_OFF,NET_BROKEN,NET_NOCABLE,NET_NOADDRESS,NET_READY } NETSTATE;
+
+void NETInitialise(void);                                                           // Start it. It doesn't wait.
+NETSTATE NETGetState(void);
+const char *NETGetAddress(void);                                                    // Its own, as text, "" if it has none
+
 NETREQUEST *NETAsk(NETACTION action,int connection,const void *data,int size);      // NULL if there is no memory
 bool NETIsDone(NETREQUEST *r);
 void NETWait(NETREQUEST *r);

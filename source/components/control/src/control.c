@@ -49,6 +49,8 @@
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
 //      CARTRIDGE [file]            Put it in, or with no file take it out. RESET 1 to use it
+//      NETWORK                     OK <state> <address> : 0 off, 1 broken, 2 no cable, 3 no address,
+//                                  4 ready
 //      MENU                        OK, and if the menu is open the row chosen and its text, 36 x 18
 //      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
 //                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
@@ -69,6 +71,7 @@
 #include "control_module.h"
 #include "aquarius_module.h"
 #include "esp32_module.h"
+#include "network_module.h"
 #include "keyboard_module.h"
 #include "aqvideo_module.h"
 #include "sound_module.h"
@@ -403,6 +406,8 @@ static void _Cartridge(void) {
     _Reply("OK");
 }
 
+static void _Network(void) { _Reply("OK");_AddText(" %X ",NETGetState());strcat(reply,NETGetAddress()); }
+
 static void _Menu(void) {
     _Reply("OK");
     if (!AQMenuIsOpen()) return;
@@ -560,6 +565,7 @@ static void _Execute(void) {
     else if (strcmp(word,"REPORT") == 0) _Report();
     else if (strcmp(word,"KEYSJOY") == 0) _KeyboardController();
     else if (strcmp(word,"CARTRIDGE") == 0) _Cartridge();
+    else if (strcmp(word,"NETWORK") == 0) _Network();
     else if (strcmp(word,"MENU") == 0) _Menu();
     else if (strcmp(word,"KEYS") == 0) _Keys();
     else if (strcmp(word,"TEST") == 0) _Test();
