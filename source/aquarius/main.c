@@ -134,6 +134,7 @@ int MAINPROGRAM(void) {
     HIDInitialise();
     SNDInitialise();
     STGInitialise();
+    AQLoadSettings();
     _Options();
     if (!AQInitialise(aquariusROMs)) return 1;
     if (testFile != NULL && !_StartTest()) { LOG("Can't run %s",testFile);return 1; }

@@ -40,7 +40,6 @@
 #define ROWS            (AQ_MENU_ROWS)                                              // and down
 #define FIRST_ROW       (2)                                                         // Of the items
 #define VALUE_COLUMN    (22)                                                        // Where their values are
-#define MOUSE_SPEEDS    (8)
 #define SCALE           (3)                                                         // Pixel size
 #define CELL            (8 * SCALE)                                                 // A character's size
 #define BOX_WIDTH       ((COLUMNS + 2) * CELL)                                      // With a character's border
@@ -66,6 +65,7 @@ typedef struct {
 
 static bool open = false;
 static bool changed = false;                                                        // It needs drawing.
+static bool settingsChanged = false;                                                // They need saving.
 static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
 static const uint8_t *font = NULL;                                                  // default.chr
@@ -118,7 +118,7 @@ static void _ChangeController(int direction) { AQSetKeyboardController(!AQGetKey
 static void _MouseSpeed(char *buffer,int size) { snprintf(buffer,size,"1/%d",AQGetMouseDivisor()); }
 
 static void _ChangeMouseSpeed(int direction) {
-    AQSetMouseDivisor((AQGetMouseDivisor() - 1 - direction + MOUSE_SPEEDS) % MOUSE_SPEEDS + 1);
+    AQSetMouseDivisor((AQGetMouseDivisor() - 1 - direction + AQ_MOUSE_SPEEDS) % AQ_MOUSE_SPEEDS + 1);
 }
 
 static void _Skip(char *buffer,int size) { _OnOff(buffer,size,AQGetSkipStart()); }
@@ -274,6 +274,8 @@ void AQMenuOpen(void) {
 void AQMenuClose(void) {
     if (!open) return;
     open = false;
+    if (settingsChanged && !AQSaveSettings()) LOG("Can't save the settings");
+    settingsChanged = false;
     SNDMute(AQIsPaused());
     AQSetSpeed(AQGetRunSpeed());                                                    // (Time starts again from now.)
     AQVRedrawAll();
@@ -327,7 +329,7 @@ bool AQMenuKey(uint8_t code) {
             // Fall through : the same as right
             __attribute__((fallthrough));
         case KEY_LEFT: case KEY_RIGHT:
-            if (item->change != NULL) item->change(direction);
+            if (item->change != NULL) { item->change(direction);settingsChanged = true; }
             break;
         case KEY_ESC:
             AQMenuClose();break;

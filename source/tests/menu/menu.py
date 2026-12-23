@@ -16,6 +16,7 @@
 #       It presses keys, and looks at what the menu shows and what the machine then does. -r is
 #       the PC's emulator, run with -control ; without it, the board. The parts are in PARTS, at
 #       the end ; with none given, all of them.
+#       "save", starting it again, then "kept" tests that the settings are kept.
 #
 import os,sys,time
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../scripts"))
@@ -214,7 +215,32 @@ def Screenshot():
     Check("no text",Take(),None)
     link.Command("RESET","1")
 
+SETTINGS = "/aqplus.cfg"
+CHANGED = [("Speed","7.16MHz"),("Video","704 x 480"),("Skip first screen","Off"),("Hand control by keys","On"),("Mouse speed","1/3")]
+DEFAULTS = [("Speed","Normal"),("Video","640 x 480"),("Skip first screen","On"),("Hand control by keys","Off"),("Mouse speed","1/4")]
+
+def Set(wanted):
+    for item,value in wanted:
+        Open(item)
+        for i in range(9):
+            if Value(item) == value:
+                break
+            Press("right")
+        Check("set " + item,Value(item),value)
+    Press("esc")
+
+def Save():                                                                     # Change all of them. (Then start it again)
+    Set(CHANGED)
+    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 1\nwide 1\nskip 0\nhandkeys 1\nmouse 3\n")
+
+def Kept():                                                                     # and see if they are still so.
+    Open("Speed")
+    Check("kept",[(i,Value(i)) for i,v in CHANGED],CHANGED)
+    Set(DEFAULTS)
+    Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 0\nwide 0\nskip 1\nhandkeys 0\nmouse 4\n")
+
 PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot }
+RESTARTS = { "save":Save,"kept":Kept }                                          # These only if asked for
 
 def Main():
     global link
@@ -222,7 +248,7 @@ def Main():
     link = control.Link(control.RUNTIME_PORT if "-r" in args else control.DEFAULT_PORT,False)
     try:
         for part in [a for a in args if a != "-r"] or PARTS:
-            PARTS[part]()
+            (PARTS.get(part) or RESTARTS[part])()
         link.Command("KEYS","0");link.Command("RESET","1");link.Command("RESUME")
     finally:
         link.Close()

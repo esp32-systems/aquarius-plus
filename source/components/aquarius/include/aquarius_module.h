@@ -85,6 +85,13 @@ const AQSTATISTICS *AQGetStatistics(void);
 void AQKeyboardSetMode(int mode);
 int AQKeyboardGetMode(void);
 
+//
+//      The settings' file (aquarius_settings.c)
+//
+void AQLoadSettings(void);
+bool AQSaveSettings(void);
+
+#define AQ_MOUSE_SPEEDS     (8)                                                     // The divisor can be 1 to this.
 #define AQ_MOUSE_DIVISOR    (4)                                                     // To start with
 bool AQGetMouse(uint8_t data[5]);                                                   // For GETMOUSE, false if there isn't one
 bool AQGetGamepad(int n,uint8_t data[8]);                                           // For GETGAMECTRL, false if there can't be

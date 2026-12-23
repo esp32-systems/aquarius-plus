@@ -274,7 +274,7 @@ They come early because they are how everything after is tested.
 - [x] Skip the start screen.
 - [x] The video timing, 640 x 480 (what it starts in) or 704 x 480.
 - [x] A text screenshot.
-- [ ] Settings are kept in a file on the storage.
+- [x] Settings are kept in a file on the storage.
 - [ ] A cartridge image is put on page 19, where `boot.bin` looks for it.
 
 ### 10. Networking
