@@ -272,7 +272,7 @@ They come early because they are how everything after is tested.
 - [x] Speed : normal, always 7.16MHz, or turbo (flat out).
 - [x] Input : keyboard as hand controller, mouse sensitivity.
 - [x] Skip the start screen.
-- [ ] The video timing, 640 x 480 (what it starts in) or 704 x 480.
+- [x] The video timing, 640 x 480 (what it starts in) or 704 x 480.
 - [ ] A text screenshot.
 - [ ] Settings are kept in a file on the storage.
 - [ ] A cartridge image is put on page 19, where `boot.bin` looks for it.

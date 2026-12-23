@@ -60,6 +60,7 @@ typedef struct {
 
 static bool open = false;
 static bool changed = false;                                                        // It needs drawing.
+static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
 static const uint8_t *font = NULL;                                                  // default.chr
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
@@ -109,11 +110,22 @@ static void _ChangeMouseSpeed(int direction) {
 static void _Skip(char *buffer,int size) { _OnOff(buffer,size,AQGetSkipStart()); }
 static void _ChangeSkip(int direction) { AQSetSkipStart(!AQGetSkipStart()); }
 
+//
+//      The video timing : the wide one shows more of the border at the sides.
+//
+static void _Timing(char *buffer,int size) { snprintf(buffer,size,"%s",AQVIsWide() ? "704 x 480" : "640 x 480"); }
+
+static void _ChangeTiming(int direction) {
+    AQVSetWide(!AQVIsWide());
+    redraw = true;                                                                  // (So that it is seen at once)
+}
+
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
     { NULL,NULL,NULL,NULL },
     { "Speed",_Speed,_ChangeSpeed,NULL },
+    { "Video",_Timing,_ChangeTiming,NULL },
     { "Skip first screen",_Skip,_ChangeSkip,NULL },
     { "Hand control by keys",_Controller,_ChangeController,NULL },
     { "Mouse speed",_MouseSpeed,_ChangeMouseSpeed,NULL },
@@ -221,7 +233,10 @@ void AQMenuClose(void) {
  * @brief      Draw it if it has changed. Call it all the time.
  */
 void AQMenuUpdate(void) {
-    if (open && changed) { changed = false;_Draw(); }
+    if (!open || !changed) return;
+    if (redraw) { redraw = false;AQVRedrawAll();AQDrawNextFrame();AQRunFrame(true); }
+    changed = false;
+    _Draw();
 }
 
 /**

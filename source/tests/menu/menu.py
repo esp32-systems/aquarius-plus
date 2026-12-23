@@ -164,7 +164,21 @@ def Skips():
     control.Type(link,"PRINT 12*12\\n",10)
     control.WaitScreen(link," 144",5)
 
-PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips }
+def Timing():
+    link.Command("RESET","1");link.Command("RESUME");control.WaitScreen(link,"RETURN key",15)
+    def Edges():                                                                # Where the border starts and ends, on line 60
+        row = control.Picture(link)[60]
+        lit = [x for x in range(1280) if row[x * 3 : x * 3 + 3] != b"\0\0\0"]
+        return lit[0],lit[-1]
+    Check("640",Edges(),(160,1119))
+    for key,name,edges in (("return","704 x 480",(112,1167)),("left","640 x 480",(160,1119)),("right","704 x 480",(112,1167)),("return","640 x 480",(160,1119))):
+        Open("Video");Press(key)
+        Check("timing",Value("Video"),name)
+        Check("behind the menu, " + name,Edges(),edges)
+        Press("esc");time.sleep(0.1)
+        Check(name,Edges(),edges)
+
+PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing }
 
 def Main():
     global link
