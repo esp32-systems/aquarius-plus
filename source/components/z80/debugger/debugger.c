@@ -38,6 +38,8 @@
 #define KEY_CALLS   (64)                                                            // Running, the keys are checked every so many
                                                                                     // calls : a few times a frame.
 
+static int callsLeft = 0;
+
 DEBUGGERSTATE dbg = {
     .running = true,
     .page = -1,
@@ -247,15 +249,14 @@ static void _Keys(void) {
  * @return     T-states run : stopped, it waits here, returning 0 only if the application
  *             is being closed.
  */
-int DBGExecute(int cycles) {
+static int __attribute__((noinline)) _Execute(int cycles) {
     if (!started) {
         started = true;
         DBGPlatformStart();
         _SetBreaks(true);
         if (startStopped) _Stop();
     }
-    static int calls = 0;
-    if (!dbg.running || ++calls >= KEY_CALLS) { calls = 0;_Keys(); }                // (It looks at every key : not each time.)
+    if (callsLeft < 0 || !dbg.running) { callsLeft = KEY_CALLS;_Keys(); }
     int done = 0;
     while (true) {
         if (resetRequest) {                                                         // F1
@@ -289,4 +290,13 @@ int DBGExecute(int cycles) {
         _Stop();
     }
     return done;
+}
+
+/**
+ * @brief      Z80Execute(), under the debugger. Nearly always there is nothing for it to do : it is
+ *             running, and it isn't time to look at the keys (all of them, so not at each line).
+ */
+int DBGExecute(int cycles) {
+    if (--callsLeft < 0 || !dbg.running || z80.breakEnabled) return _Execute(cycles);
+    return Z80ExecuteInstructions(cycles);
 }
