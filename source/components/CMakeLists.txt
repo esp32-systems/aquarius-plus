@@ -65,6 +65,13 @@ idf_component_register(
 )
 
 target_compile_definitions(${COMPONENT_LIB} PUBLIC DEBUG)
+#
+#       ESP-IDF turns jump tables off, as they are in flash, and code that runs while the flash
+#       can't be read mustn't need them. Without one, choosing each of the Z80's instructions is a
+#       chain of compares. The machine doesn't run then, and its table is in internal RAM (linker.lf).
+#
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/aquarius/src/aquarius_machine.c PROPERTIES
+    COMPILE_OPTIONS "-fjump-tables;-ftree-switch-conversion")
 if (CPU_DEBUGGER STREQUAL "ON")
     target_compile_definitions(${COMPONENT_LIB} PUBLIC CPU_DEBUGGER)
 endif()
