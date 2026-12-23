@@ -2,28 +2,269 @@
 // *******************************************************************************************
 //
 //      Name :      aquarius_machine.c
-//      Purpose :   The Aquarius+ : an empty machine, a Z80 with nothing connected.
+//      Purpose :   The Aquarius+ : memory, ports, and running a frame.
 //      Date :      23rd December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
 // *******************************************************************************************
 // *******************************************************************************************
+//
+//      Memory is four banks of 16K. What the Z80 sees is kept as a table of 64 pointers, one
+//      for each 1K, for reading, and another for writing. They are only worked out again when
+//      a bank register changes, or the text RAM's page does, so an access is one lookup.
+//
+//      A frame is 263 lines (the last one half as long) of 227.5 T-states at normal speed.
+//      Each line the Z80 runs for its time, then the line is drawn. See documents/hardware.md.
+//
 
-#include "aquarius_module.h"
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include "aquarius_module_local.h"
+#include "aqvideo_module.h"
 #include "z80_module.h"
 #ifdef CPU_DEBUGGER
 #include "z80_debugger.h"
 #endif
 
-static uint8_t _Nothing(uint16_t address) {                                         // A NOP everywhere
-    return 0x00;
+#define RAM_PAGE        (32)                                                        // Pages 32-63 are the RAM,
+#define RAM_SIZE        (32 * AQ_PAGE_SIZE)
+#define CART_PAGE       (16)                                                        // 16-19 the cartridge port,
+#define CART_SIZE       (4 * AQ_PAGE_SIZE)
+#define VIDEO_PAGE      (20)                                                        // the video RAM,
+#define CHARACTER_PAGE  (21)                                                        // the character RAM,
+#define BOOT_PAGES      (4)                                                         // and 0-3 the boot ROM.
+#define BLOCK           (1024)                                                      // The tables' pointers are to 1K.
+
+static uint8_t *ram = NULL;                                                         // 512K (in PSRAM, on the board)
+static uint8_t *cartridge = NULL;                                                   // 64K, or NULL for none
+static uint8_t bootROM[BLOCK];                                                      // Its 256 bytes, 4 times
+static uint8_t nothing[BLOCK];                                                      // $FF : no memory there
+static uint8_t unwanted[BLOCK];                                                     // Where writes to ROM go
+
+//
+//      The tables. A pointer is to where address 0 would be, so the whole address is added to
+//      it, not just the low 10 bits. A NULL in the write table is a write to both the text RAM
+//      and the video or character RAM (_WriteBoth()).
+//
+static uint8_t *readBlocks[64],*writeBlocks[64];
+
+static uint8_t banks[4];                                                            // $F0-$F3
+static uint8_t systemControl;                                                       // $FB
+static bool warmStart;
+static bool cassetteOut,printerOut,cpmBit;                                          // $FC, $FE, $FD : what was written
+static bool resetWanted = false;                                                    // $FB bit 7 was written.
+static bool testing = false;                                                        // A test program : port $D0 prints a
+                                                                                    // character, $D1 ends with an exit code.
+
+static uint32_t frameCount = 0;
+static int cyclesOver = 0;                                                          // T-states run past a line's end
+static int quarterCycles = 0;                                                       // Part of a T-state, carried
+
+// *******************************************************************************************
+//
+//                                          Memory
+//
+// *******************************************************************************************
+
+/**
+ * @brief      Where a page's memory is.
+ *
+ * @param[in]  page    0-63
+ * @param[in]  offset  0-$3FFF, a multiple of BLOCK
+ * @param      write   Set to where writes go
+ *
+ * @return     Where reads come from
+ */
+static uint8_t *_Page(int page,int offset,uint8_t **write) {
+    uint8_t *memory = NULL;
+    if (page >= RAM_PAGE) memory = ram + (page - RAM_PAGE) * AQ_PAGE_SIZE + offset;
+    if (page == VIDEO_PAGE) memory = AQVMemory() + offset;
+    if (page == CHARACTER_PAGE) memory = AQVCharacterMemory() + (offset & (AQV_CHRAM_SIZE - 1));
+    if (memory != NULL) { *write = memory;return memory; }
+    *write = unwanted;                                                              // The rest can't be written.
+    if (page < BOOT_PAGES) return bootROM;
+    if (page >= CART_PAGE && page < VIDEO_PAGE && cartridge != NULL)
+        return cartridge + (page - CART_PAGE) * AQ_PAGE_SIZE + offset;
+    return nothing;
 }
 
-#define Z80_READ(a)         _Nothing(a)
-#define Z80_FETCH(a)        _Nothing(a)
-#define Z80_WRITE(a,d)      { }
-#define Z80_IN(p)           (0xFF)
-#define Z80_OUT(p,d)        { }
+/**
+ * @brief      Work out what the Z80 sees in a bank.
+ */
+static void KEEPINRAM(_SetBank)(int bank) {
+    int page = banks[bank] & 0x3F;
+    bool overlay = (banks[bank] & 0x40) != 0,readOnly = (banks[bank] & 0x80) != 0;
+    for (int i = 0;i < 16;i++) {
+        uint8_t *write,*read = _Page(page,i * BLOCK,&write);
+        if (page >= RAM_PAGE && readOnly && !(overlay && i >= 14)) write = unwanted; // Read only is only for RAM, and not
+        if (overlay && (i == 12 || i == 13)) {                                      // for $3800-$3FFF with overlay.
+            uint8_t *text = AQVTextWindow(i - 12);                                  // $3000-$37FF, the text RAM
+            if (page == VIDEO_PAGE || page == CHARACTER_PAGE) write = NULL;         // (Writes go to both, the page is read.)
+            else read = write = text;
+        }
+        int n = bank * 16 + i,base = n * BLOCK;
+        readBlocks[n] = read - base;
+        writeBlocks[n] = (write == NULL) ? NULL : write - base;
+    }
+}
+
+static void _SetAllBanks(void) {
+    for (int i = 0;i < 4;i++) _SetBank(i);
+}
+
+/**
+ * @brief      A write to the text RAM, over the video or character RAM.
+ */
+static void _WriteBoth(uint16_t address,uint8_t data) {
+    int offset = address & (AQ_PAGE_SIZE - 1);
+    AQVTextWindow((offset - 0x3000) / BLOCK)[offset % BLOCK] = data;
+    if ((banks[address >> 14] & 0x3F) == VIDEO_PAGE) AQVMemory()[offset] = data;
+    else AQVCharacterMemory()[offset & (AQV_CHRAM_SIZE - 1)] = data;
+}
+
+static inline __attribute__((always_inline)) uint8_t _Read(uint16_t address) {
+    return readBlocks[address / BLOCK][address];
+}
+
+static inline __attribute__((always_inline)) void _Write(uint16_t address,uint8_t data) {
+    uint8_t *block = writeBlocks[address / BLOCK];
+    if (__builtin_expect(block != NULL,1)) block[address] = data; else _WriteBoth(address,data);
+}
+
+uint8_t AQReadMemory(uint16_t address) { return _Read(address); }
+void AQWriteMemory(uint16_t address,uint8_t data) { _Write(address,data); }
+
+uint8_t AQReadPage(int page,uint16_t offset) {
+    uint8_t *write;
+    offset &= AQ_PAGE_SIZE - 1;
+    return _Page(page & 0x3F,offset & ~(BLOCK - 1),&write)[offset % BLOCK];
+}
+
+void AQWritePage(int page,uint16_t offset,uint8_t data) {
+    uint8_t *write;
+    offset &= AQ_PAGE_SIZE - 1;
+    _Page(page & 0x3F,offset & ~(BLOCK - 1),&write);
+    write[offset % BLOCK] = data;
+}
+
+/**
+ * @brief      Put a cartridge in, or take it out. Reset to use it.
+ *
+ * @param[in]  data  It, or NULL. An 8K one is at the end of its 16K, as it is on the real one.
+ * @param[in]  size  Up to 64K. The last 16K is page 19, where the boot code looks.
+ */
+void AQSetCartridge(const uint8_t *data,int size) {
+    if (cartridge == NULL && data != NULL) cartridge = malloc(CART_SIZE);
+    if (cartridge != NULL) {
+        memset(cartridge,0xFF,CART_SIZE);
+        if (data == NULL) { free(cartridge);cartridge = NULL; }
+        else {
+            if (size > CART_SIZE) size = CART_SIZE;
+            memcpy(cartridge + CART_SIZE - size,data,size);
+        }
+    }
+    _SetAllBanks();
+}
+
+// *******************************************************************************************
+//
+//                                          Ports
+//
+// *******************************************************************************************
+
+/**
+ * @brief      Read a port. Only the low 8 bits of the address choose it, but the high 8 are the
+ *             keyboard's rows.
+ */
+static uint8_t _In(uint16_t address) {
+    int port = address & 0xFF;
+    if (port < 0xE0) return 0xFF;                                                   // Nothing below $E0
+    if ((systemControl & CTL_NOPORTS) &&                                            // Not there, as on an Aquarius
+        (port < 0xF6 || port == 0xF8 || port == 0xF9)) return 0xFF;
+    if (port < 0xF0) {
+        uint8_t data = AQVReadPort(port & 15);
+        return data;
+    }
+    switch (port) {
+        case 0xF0: case 0xF1: case 0xF2: case 0xF3:
+            return banks[port & 3];
+        case 0xFA:                                                                  // The keyboard buffer
+            return AQKeyBufferRead();
+        case 0xFB:                                                                  // SYSCTRL
+            return systemControl | (warmStart ? CTL_WARM : 0);
+        case 0xFC:                                                                  // The cassette : nothing on it
+            return 0x01;
+        case 0xFD:                                                                  // In the picture
+            return AQVInPicture() ? 1 : 0;
+        case 0xFE:                                                                  // The printer : ready
+            return 0x01;
+        case 0xFF:                                                                  // The keys
+            return AQKeyboardRead(address >> 8);
+    }
+    return 0xFF;
+}
+
+/**
+ * @brief      Write a port.
+ */
+static void _Out(uint16_t address,uint8_t data) {
+    int port = address & 0xFF;
+    if (port < 0xE0) {
+        if (testing && port == 0xD0) { fputc(data,stdout);fflush(stdout); }         // A test's : print a character,
+        #ifdef RUNTIME
+        if (testing && port == 0xD1) SYSExit(data);                                 // or end, with an exit code.
+        #endif
+        return;
+    }
+    if ((systemControl & CTL_NOPORTS) && (port < 0xF6 || port == 0xF8 || port == 0xF9)) return;
+    if (port < 0xF0) {
+        bool text = (port == 0xE0 && ((AQVGetControl() ^ data) & (AQV_PAGE | AQV_80_COLUMNS)) != 0);
+        AQVWritePort(port & 15,data);
+        if (text) {                                                                 // The text RAM the Z80 sees has changed.
+            for (int i = 0;i < 4;i++) if (banks[i] & 0x40) _SetBank(i);
+        }
+        if (port >= 0xED) Z80SetIRQ(AQVIRQ());                                      // Its interrupts may have.
+        return;
+    }
+    switch (port) {
+        case 0xF0: case 0xF1: case 0xF2: case 0xF3:
+            if (banks[port & 3] != data) { banks[port & 3] = data;_SetBank(port & 3); }
+            break;
+        case 0xFA:
+            AQKeyBufferClear();break;
+        case 0xFB:
+            systemControl = data & 0x0F;
+            if (data & CTL_RESET) {                                                 // Reset : not in the middle of an
+                resetWanted = true;                                                 // instruction, so wait for it
+                z80.halted = true;Z80SetIRQ(false);                                 // (see _RunZ80()).
+            }
+            break;
+        case 0xFC:
+            cassetteOut = data & 1;break;
+        case 0xFD:                                                                  // (The CP/M bit does nothing, as in
+            cpmBit = data & 1;break;                                                // the FPGA.)
+        case 0xFE:
+            printerOut = data & 1;break;
+    }
+}
+
+/**
+ * @brief      What a port would read, without reading it.
+ */
+uint8_t AQPeekPort(int port) {
+    port &= 0xFF;
+    if (port == 0xFA) return AQKeyBufferPeek();
+    return _In(port);
+}
+
+void AQWritePort(int port,uint8_t data) { _Out(port & 0xFF,data); }
+
+#define Z80_READ(a)         _Read(a)
+#define Z80_FETCH(a)        _Read(a)
+#define Z80_WRITE(a,d)      _Write(a,d)
+#define Z80_IN(p)           _In(p)
+#define Z80_OUT(p,d)        _Out(p,d)
 #include "z80_execute.h"
 
 #ifdef CPU_DEBUGGER
@@ -32,14 +273,114 @@ int Z80Execute(int cycles) { return DBGExecute(cycles); }
 int Z80Execute(int cycles) { return Z80ExecuteInstructions(cycles); }
 #endif
 
+// *******************************************************************************************
+//
+//                                      Set up, and reset
+//
+// *******************************************************************************************
+
+static void _DebugReset(void) { AQReset(false); }
+
+/**
+ * @brief      Set up the machine, and turn it on.
+ *
+ * @param[in]  roms  Those built in
+ *
+ * @return     false if there is no memory, or the boot ROM is missing.
+ */
 bool AQInitialise(const AQROM *roms) {
+    const AQROM *boot = roms;
+    while (boot->name != NULL && strcmp(boot->name,"fpgarom.bin") != 0) boot++;
+    if (boot->name == NULL || boot->size != 256) { LOG("No boot ROM");return false; }
+    for (int i = 0;i < BLOCK;i++) bootROM[i] = boot->data[i & 255];
+    ram = malloc(RAM_SIZE);
+    if (ram == NULL) { LOG("No memory for the RAM");return false; }
+    memset(nothing,0xFF,sizeof(nothing));
+    AQVInitialise();
     #ifdef CPU_DEBUGGER
-    DBGSetMachine(_Nothing,NULL,Z80Reset);
+    DBGSetMachine(AQReadMemory,NULL,_DebugReset);
     #endif
-    Z80Reset();
+    AQReset(true);
     return true;
 }
 
-void AQRunFrame(bool skipDrawing) {
-    Z80Execute(59719);
+/**
+ * @brief      Reset.
+ *
+ * @param[in]  cold  true to do what turning it off and on does ; false for the reset key, or
+ *                   $FB bit 7, which leave the memory as it is.
+ */
+void AQReset(bool cold) {
+    if (cold) memset(ram,0,RAM_SIZE);
+    AQVReset(cold);
+    AQKeyboardReset();
+    memset(banks,0,sizeof(banks));
+    systemControl = 0;warmStart = !cold;
+    cassetteOut = printerOut = cpmBit = false;
+    resetWanted = false;
+    _SetAllBanks();
+    Z80Reset();
+    Z80SetIRQ(false);
+}
+
+/**
+ * @brief      Run a test program instead of the ROMs. It is put in RAM, from page 32, and its
+ *             first 256 bytes are the boot ROM, so it starts at $0000 as the Z80 does after a
+ *             reset : with every bank page 0. It has to choose page 32 itself.
+ *
+ * @param[in]  data  The program
+ * @param[in]  size  Its size, up to 64K
+ */
+void AQStartTest(const uint8_t *data,int size) {
+    testing = true;
+    for (int i = 0;i < BLOCK;i++) bootROM[i] = ((i & 255) < size) ? data[i & 255] : 0;
+    AQReset(true);
+    memcpy(ram,data,size > 0x10000 ? 0x10000 : size);
+}
+
+uint32_t AQGetFrameCount(void) { return frameCount; }
+
+int AQGetSpeed(void) {
+    if (!(systemControl & CTL_TURBO)) return 1;
+    return (systemControl & CTL_UNLIMITED) ? 8 : 2;
+}
+
+// *******************************************************************************************
+//
+//                                          Running
+//
+// *******************************************************************************************
+
+/**
+ * @brief      Run the Z80 for a time, and do a reset it asked for.
+ *
+ * @param[in]  cycles  T-states. What it runs over is taken off the next time.
+ */
+static void KEEPINRAM(_RunZ80)(int cycles) {
+    while (cyclesOver < cycles) {
+        int done = Z80Execute(cycles - cyclesOver);
+        if (resetWanted) AQReset(false);
+        if (done == 0) break;                                                       // (The debugger : closing.)
+        cyclesOver += done;
+    }
+    cyclesOver -= cycles;
+    if (cyclesOver < 0) cyclesOver = 0;
+}
+
+/**
+ * @brief      Run a frame.
+ *
+ * @param[in]  draw  false not to draw it
+ */
+void KEEPINRAM(AQRunFrame)(bool draw) {
+    for (int line = 0;line < AQV_LINES;line++) {
+        AQVStartLine(line);
+        Z80SetIRQ(AQVIRQ() && !resetWanted);
+        quarterCycles += (line == AQV_LINES - 1 ? 455 : 910) * AQGetSpeed();           // (In quarters : the last is half a line.)
+        int cycles = quarterCycles / 4;
+        quarterCycles -= cycles * 4;
+        _RunZ80(cycles);
+        if (draw) AQVDrawLine();
+    }
+    frameCount++;
 }

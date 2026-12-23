@@ -27,6 +27,10 @@ python3 source/scripts/boardlog.py 10        reset the board, and show its log f
 
 The board build takes about a minute, and downloads TinyUSB and ESP-IDF the first time. `source/scripts/mkroms.py` makes `source/aquarius/aquarius_roms.c`, which isn't committed, from `documents/reference`.
 
+## The upstream emulator
+
+`/aux/claude/old/AquariusPlusEmu/aqplus-emu` is the Aquarius+ project's own emulator, built, to run beside this one for comparison. It isn't always right : see `sources.md`. Its `sdcard` directory is the software to test with (`-storage /aux/claude/old/AquariusPlusEmu/sdcard`) ; copy it before running anything that writes.
+
 ## Working rules
 
 - **Only the owner's own code is copied**, from the projects in `/aux/claude`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plan.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.

@@ -51,7 +51,7 @@ add_compile_options(-Wall -Wno-unused-variable -Wno-unused-function -Werror -Wno
 include_directories(include)
 set(LIBDIR ${ROOTDIR}/components)
 include_directories(${LIBDIR}/include)
-foreach(part common display usb keyboard hid sound storage z80 aquarius)
+foreach(part common display usb keyboard hid sound storage z80 aqvideo aquarius)
     include_directories(${LIBDIR}/${part}/include)
 endforeach()
 
@@ -93,6 +93,7 @@ file(GLOB_RECURSE SHARED_LIB
     "${LIBDIR}/keyboard/src/*.c"
     "${LIBDIR}/hid/src/*.c"
     "${LIBDIR}/z80/src/*.c"
+    "${LIBDIR}/aqvideo/src/*.c"
     "${LIBDIR}/aquarius/src/*.c")
 if (CPU_DEBUGGER)
     file(GLOB debugger_sources "${LIBDIR}/z80/debugger/*.c")

@@ -188,14 +188,14 @@ Each phase ends with it working on the PC **and** built for the board, and from 
 
 ### 2. The machine : Z80, memory and ports
 
-- [ ] The 2K page tables and bank registers.
-- [ ] Overlay and read only.
-- [ ] Every port `$E0`-`$FF` decoded, with `SYSCTRL`'s disable bits.
-- [ ] The three CPU speeds.
-- [ ] Cold and warm reset.
-- [ ] The frame loop, `VLINE` and `$FD`.
-- [ ] The line and vertical blank interrupts.
-- [ ] **Done when** a test program checks each memory and interrupt rule above, assembled with `z80asm` and run with `-headless`,
+- [x] The page tables and bank registers. *(1K, not 2K : in 40 columns the two halves of the text RAM are 1K each.)*
+- [x] Overlay and read only.
+- [x] Every port `$E0`-`$FF` decoded, with `SYSCTRL`'s disable bits.
+- [x] The three CPU speeds.
+- [x] Cold and warm reset.
+- [x] The frame loop, `VLINE` and `$FD`.
+- [x] The line and vertical blank interrupts.
+- [x] **Done when** a test program checks each memory and interrupt rule above, assembled with `z80asm` and run with `-headless`,
 - [ ] and ZEXDOC and ZEXALL have been run once more in this build.
 
 ### 3. The debugger and control.py

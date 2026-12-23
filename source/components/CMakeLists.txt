@@ -15,7 +15,7 @@
 #
 # *******************************************************************************************
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage z80 aquarius)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage z80 aqvideo aquarius)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
