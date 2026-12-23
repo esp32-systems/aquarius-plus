@@ -14,8 +14,9 @@
 //      copied to the frame buffer. All 240 lines fill the display's 720.
 //
 //      On the board a task on core 1 does all that, while core 0 carries on with the Z80. Core
-//      0 queues each line with a copy of the registers (only made when they have changed). The
-//      memory isn't copied : a write to it waits until the lines before it are drawn.
+//      0 queues each line with a copy of the registers (only made when they have changed). Core 1
+//      has its own copy of the memory, and what is written goes in the same queue, so it is changed
+//      between the same two lines. Core 0 waits only if it is a whole frame ahead, or the queue is full.
 //
 //      Anything else that draws on the display gets it from DSPGetFrameBuffer(), which waits
 //      for the lines queued here first (DSPSetWait()).
@@ -131,6 +132,12 @@ void AQVOutputLine(const AQVSTATE *s,bool changed,int line) {
 void AQVWaitForLines(void) {
 }
 
+void AQVOutputWrite(int offset,uint8_t data) {
+}
+
+void AQVOutputMemory(void) {
+}
+
 void AQVGetLineTimes(AQVLINETIMES *t) {
     *t = times;
 }
@@ -150,13 +157,26 @@ void AQVGetLineTimes(AQVLINETIMES *t) {
 #define OUTPUT_CORE     (1)
 #define OUTPUT_PRIORITY (3)                                                         // Below the sound's and USB's : they
                                                                                     // are short, and can't wait.
-#define LINES           (16)                                                        // In the ring (a power of 2)
-#define COPIES          (LINES + 2)                                                 // Of the registers : one for each line, the
-                                                                                    // last one, and one being made
+#define QUEUE_SIZE      (4096)                                                      // (A power of 2)
+#define PART_SIZE       (QUEUE_SIZE / 4)                                            // Core 1 is told about this many writes at once.
+#define COPIES          (18)                                                        // Of the registers
+
+AQVMEMORY aqvShown __attribute__((aligned(4)));
+
+//
+//      The queue has lines and writes. A write is where in the memory << 8, and the byte ; a line has
+//      the top bit set, which copy of the registers << 8, and the line.
+//
+#define IS_LINE         (0x80000000)
+
+static uint32_t queue[QUEUE_SIZE];
+static uint32_t added = 0;                                                          // How many ever : core 0's own count,
+static uint32_t limit = 0;                                                          // and when to call _Room()
+static uint32_t head = 0,tail = 0;                                                  // Those core 1 can do, and has done
 static AQVSTATE copies[COPIES];
+static uint32_t copyUsed[COPIES];                                                   // The count after the last line with it
 static int lastCopy = 0;                                                            // The newest
-static struct { const AQVSTATE *state;int line; } lines[LINES];
-static uint32_t head = 0,tail = 0;                                                  // Lines queued, and done, ever.
+static uint32_t frameEnd = 0;                                                       // The count after the last frame
 static bool sleeping = false;                                                       // The task is waiting to be told.
 static TaskHandle_t task = NULL;
 
@@ -165,14 +185,19 @@ static TaskHandle_t task = NULL;
 
 static void KEEPINRAM(_OutputTask)(void *arg) {
     while (true) {
-        while (GET(tail) != GET(head)) {
-            int n = tail % LINES;
-            uint32_t start = esp_cpu_get_cycle_count();
-            _Output(lines[n].state,lines[n].line);
-            uint32_t cycles = esp_cpu_get_cycle_count() - start;
-            times.cycles += cycles;times.lines++;
-            if (cycles > times.slowest) times.slowest = cycles;
-            SET(tail,tail + 1);
+        uint32_t done = tail,end;
+        while ((end = GET(head)) != done) {
+            while (done != end) {
+                uint32_t what = queue[done++ % QUEUE_SIZE];
+                if (!(what & IS_LINE)) { ((uint8_t *)&aqvShown)[what >> 8] = what;continue; }
+                uint32_t start = esp_cpu_get_cycle_count();
+                _Output(&copies[(what >> 8) & 0xFF],what & 0xFF);
+                uint32_t cycles = esp_cpu_get_cycle_count() - start;
+                times.cycles += cycles;times.lines++;
+                if (cycles > times.slowest) times.slowest = cycles;
+                SET(tail,done);
+            }
+            SET(tail,done);
         }
         SET(sleeping,true);                                                         // None : sleep, unless one came just now
         if (GET(tail) == GET(head)) ulTaskNotifyTake(pdTRUE,portMAX_DELAY);         // (after this, core 0 sees sleeping).
@@ -181,11 +206,46 @@ static void KEEPINRAM(_OutputTask)(void *arg) {
 }
 
 /**
- * @brief      Wait until all the lines have been output : the memory they are drawn from is about to
- *             change, or the frame buffer is wanted.
+ * @brief      Let core 1 do what has been queued.
  */
-void KEEPINRAM(AQVWaitForLines)(void) {
-    while (GET(tail) != GET(head)) { }
+static void KEEPINRAM(_Tell)(void) {
+    SET(head,added);
+    if (GET(sleeping)) xTaskNotifyGive(task);
+}
+
+/**
+ * @brief      Tell core 1, and wait until it has done some.
+ *
+ * @param[in]  count  Up to this one
+ */
+static void KEEPINRAM(_WaitFor)(uint32_t count) {
+    if ((int32_t)(GET(tail) - count) >= 0) return;
+    _Tell();
+    while ((int32_t)(GET(tail) - count) < 0) { }
+}
+
+/**
+ * @brief      Add to the queue.
+ */
+static inline void _Add(uint32_t what) {
+    if (added == limit) {                                                           // Every so often, tell core 1, and see
+        _Tell();_WaitFor(added + PART_SIZE - QUEUE_SIZE);                           // there is room for as many again.
+        limit = added + PART_SIZE;
+    }
+    queue[added++ % QUEUE_SIZE] = what;
+}
+
+void KEEPINRAM(AQVOutputWrite)(int offset,uint8_t data) { _Add((offset << 8) | data); }
+
+/**
+ * @brief      Wait until all the lines have been output : the frame buffer is wanted, or all the
+ *             memory is about to change.
+ */
+void KEEPINRAM(AQVWaitForLines)(void) { _WaitFor(added); }
+
+void AQVOutputMemory(void) {
+    AQVWaitForLines();
+    memcpy(&aqvShown,&aqvMemory,sizeof(aqvShown));
 }
 
 /**
@@ -214,15 +274,15 @@ void AQVOutputInitialise(void) {
  * @param[in]  line     0-239
  */
 void KEEPINRAM(AQVOutputLine)(const AQVSTATE *s,bool changed,int line) {
-    while (head - GET(tail) == LINES) { }
+    if (line == 0) { _WaitFor(frameEnd);frameEnd = added; }                         // Never more than a frame behind
     if (changed) {
-        lastCopy = (lastCopy + 1) % COPIES;                                         // (No line queued has this one.)
+        lastCopy = (lastCopy + 1) % COPIES;
+        _WaitFor(copyUsed[lastCopy]);                                               // Until no line queued has this one
         copies[lastCopy] = *s;
     }
-    lines[head % LINES].state = &copies[lastCopy];
-    lines[head % LINES].line = line;
-    SET(head,head + 1);
-    if (GET(sleeping)) xTaskNotifyGive(task);
+    _Add(IS_LINE | (lastCopy << 8) | line);
+    copyUsed[lastCopy] = added;
+    _Tell();
 }
 
 #endif

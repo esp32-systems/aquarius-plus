@@ -12,14 +12,7 @@
 #include <string.h>
 #include "aqvideo_module_local.h"
 
-uint8_t aqvRAM[AQV_VRAM_SIZE] __attribute__((aligned(4)));
-uint8_t aqvCharacters[AQV_CHRAM_SIZE];
-//
-//      The text RAM is 2048 pairs of a character and its colours. In 40 columns the Z80 sees
-//      1024 characters then their colours, from one half or the other ; in 80 columns all the
-//      characters or all the colours. So it is kept as two arrays.
-//
-uint8_t aqvText[2048],aqvTextColours[2048];
+AQVMEMORY aqvMemory __attribute__((aligned(4)));
 
 static AQVSTATE state;                                                              // What is drawn with
 static bool changed;                                                                // since the last line was drawn
@@ -64,10 +57,8 @@ void AQVInitialise(void) {
  */
 void AQVReset(bool cold) {
     if (cold) {
-        memset(aqvRAM,0,sizeof(aqvRAM));
-        memset(aqvCharacters,0,sizeof(aqvCharacters));
-        memset(aqvText,0,sizeof(aqvText));
-        memset(aqvTextColours,0,sizeof(aqvTextColours));
+        memset(&aqvMemory,0,sizeof(aqvMemory));
+        AQVOutputMemory();
         memset(state.sprites,0,sizeof(state.sprites));
         for (int i = 0;i < 64;i++) _SetPalette(i,startPalette[i & 15]);
     }
@@ -168,8 +159,8 @@ bool AQVIRQ(void) { return (irqStatus & irqMask) != 0; }
 //
 // *******************************************************************************************
 
-uint8_t *AQVMemory(void) { return aqvRAM; }
-uint8_t *AQVCharacterMemory(void) { return aqvCharacters; }
+const uint8_t *AQVMemory(void) { return aqvMemory.ram; }
+const uint8_t *AQVCharacterMemory(void) { return aqvMemory.characters; }
 
 /**
  * @brief      What the Z80 sees at $3000 or $3400 of a bank with overlay. It changes when the
@@ -179,10 +170,24 @@ uint8_t *AQVCharacterMemory(void) { return aqvCharacters; }
  *
  * @return     1K of memory
  */
-uint8_t *AQVTextWindow(int half) {
+const uint8_t *AQVTextWindow(int half) {
     bool page = (state.control & AQV_PAGE) != 0;
-    if (state.control & AQV_80_COLUMNS) return (page ? aqvTextColours : aqvText) + half * 1024;
-    return (half ? aqvTextColours : aqvText) + (page ? 1024 : 0);
+    if (state.control & AQV_80_COLUMNS) return (page ? aqvMemory.textColours : aqvMemory.text) + half * 1024;
+    return (half ? aqvMemory.textColours : aqvMemory.text) + (page ? 1024 : 0);
+}
+
+/**
+ * @brief      Write to the video, character or text RAM. The lines before this one are still drawn as
+ *             it was.
+ *
+ * @param[in]  where  In one of the three above
+ * @param[in]  data   The byte
+ */
+void KEEPINRAM(AQVWriteMemory)(const uint8_t *where,uint8_t data) {
+    int offset = where - (const uint8_t *)&aqvMemory;
+    if (*where == data) return;                                                     // No change
+    ((uint8_t *)&aqvMemory)[offset] = data;
+    AQVOutputWrite(offset,data);
 }
 
 /**
@@ -196,8 +201,8 @@ uint8_t *AQVTextWindow(int half) {
 void AQVGetText(uint8_t *text,uint8_t *colours,int *columns,int *rows) {
     *columns = state.columns80 ? 80 : 40;*rows = 25;
     int start = (!state.columns80 && (state.control & AQV_PAGE)) ? 1024 : 0;
-    if (text != NULL) memcpy(text,aqvText + start,*columns * *rows);
-    if (colours != NULL) memcpy(colours,aqvTextColours + start,*columns * *rows);
+    if (text != NULL) memcpy(text,aqvMemory.text + start,*columns * *rows);
+    if (colours != NULL) memcpy(colours,aqvMemory.textColours + start,*columns * *rows);
 }
 
 // *******************************************************************************************

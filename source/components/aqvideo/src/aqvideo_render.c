@@ -46,8 +46,8 @@ static const uint32_t fourPixels[16] = {                                        
 static void KEEPINRAM(_Characters)(uint8_t *out,int address,int step,int count,int row) {
     uint32_t *p = (uint32_t *)out;
     while (count-- > 0) {
-        uint8_t colour = aqvTextColours[address];
-        uint8_t bits = aqvCharacters[aqvText[address] * 8 + row];
+        uint8_t colour = aqvShown.textColours[address];
+        uint8_t bits = aqvShown.characters[aqvShown.text[address] * 8 + row];
         uint32_t paper = (colour & 15) * 0x01010101,mix = (colour >> 4) * 0x01010101 ^ paper;
         p[0] = paper ^ (mix & fourPixels[bits >> 4]);                               // (Ink where the mask is set)
         p[1] = paper ^ (mix & fourPixels[bits & 15]);
@@ -119,7 +119,7 @@ static inline void _Tile(uint32_t *out,uint32_t pattern,bool flip,int palette,bo
  */
 static void KEEPINRAM(_Tilemap)(const AQVSTATE *s,int y,bool blank) {
     uint8_t row = y + s->scrollY;
-    const uint8_t *map = aqvRAM + (row >> 3) * 128;                                 // 64 entries of 2 bytes
+    const uint8_t *map = aqvShown.ram + (row >> 3) * 128;                                 // 64 entries of 2 bytes
     int column = s->scrollX >> 3;
     static uint32_t line[41 * 2];                                                   // (Tiles can be partly off each side.)
     uint32_t *out = line;
@@ -130,7 +130,7 @@ static void KEEPINRAM(_Tilemap)(const AQVSTATE *s,int y,bool blank) {
             out[0] = out[1] = palette * 0x01010101;
         } else {
             int tileRow = (entry[1] & 4) ? ~row & 7 : row & 7;                      // Flipped top to bottom
-            const uint32_t *pattern = (const uint32_t *)(aqvRAM + (entry[0] | ((entry[1] & 1) << 8)) * 32);
+            const uint32_t *pattern = (const uint32_t *)(aqvShown.ram + (entry[0] | ((entry[1] & 1) << 8)) * 32);
             _Tile(out,pattern[tileRow],(entry[1] & 2) != 0,palette,(entry[1] & 0x40) != 0);
         }
         out += 2;
@@ -142,7 +142,7 @@ static void KEEPINRAM(_Tilemap)(const AQVSTATE *s,int y,bool blank) {
  * @brief      The 320 x 200 bitmap, 1 bit a pixel, with an ink and paper for each 8 x 8.
  */
 static void KEEPINRAM(_Bitmap1)(int y) {
-    const uint8_t *bits = aqvRAM + y * 40,*colours = aqvRAM + 0x2000 + (y >> 3) * 40;
+    const uint8_t *bits = aqvShown.ram + y * 40,*colours = aqvShown.ram + 0x2000 + (y >> 3) * 40;
     uint32_t *p = (uint32_t *)graphics;
     for (int i = 0;i < 40;i++) {
         uint32_t ink = (0x10 | (colours[i] >> 4)) * 0x01010101,paper = (0x10 | (colours[i] & 15)) * 0x01010101;
@@ -156,7 +156,7 @@ static void KEEPINRAM(_Bitmap1)(int y) {
  * @brief      The 160 x 200 bitmap, 4 bits a pixel, each two wide.
  */
 static void KEEPINRAM(_Bitmap4)(int y) {
-    const uint8_t *data = aqvRAM + y * 80;
+    const uint8_t *data = aqvShown.ram + y * 80;
     uint32_t *p = (uint32_t *)graphics;
     for (int i = 0;i < 80;i++) *p++ = 0x10101010 | (data[i] >> 4) * 0x00000101 | (data[i] & 15) * 0x01010000;
 }
@@ -176,7 +176,7 @@ static void KEEPINRAM(_Sprites)(const AQVSTATE *s,int y) {
         if (attributes & SPR_VFLIP) row = height - row;
         int index = sprite->index | ((attributes & SPR_INDEX8) << 8);
         if (row & 8) index ^= 1;                                                    // The bottom half of a 16 high one
-        uint32_t pattern = ((const uint32_t *)aqvRAM)[index * 8 + (row & 7)];
+        uint32_t pattern = ((const uint32_t *)aqvShown.ram)[index * 8 + (row & 7)];
         if (pattern == 0) continue;                                                 // Nothing on this row
         int x = sprite->x;
         if (x >= GRAPHICS_WIDTH && x <= 512 - 8) continue;                          // Off the right

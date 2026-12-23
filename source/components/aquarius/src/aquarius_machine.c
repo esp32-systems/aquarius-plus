@@ -53,7 +53,8 @@ static uint8_t unwanted[BLOCK];                                                 
 //      it, not just the low 10 bits. A NULL in the write table is a write to memory that is shown
 //      (_WriteVideo()).
 //
-static uint8_t *readBlocks[64],*writeBlocks[64];
+static const uint8_t *readBlocks[64];
+static uint8_t *writeBlocks[64];
 
 static uint8_t banks[4];                                                            // $F0-$F3
 static uint8_t systemControl;                                                       // $FB
@@ -87,15 +88,16 @@ static int partCycles = 0;                                                      
  *
  * @param[in]  page    0-63
  * @param[in]  offset  0-$3FFF, a multiple of BLOCK
- * @param      write   Set to where writes go
+ * @param      write   Set to where writes go : NULL for the video's, which aren't just written
  *
  * @return     Where reads come from
  */
-static uint8_t *_Page(int page,int offset,uint8_t **write) {
+static const uint8_t *_Page(int page,int offset,uint8_t **write) {
     uint8_t *memory = NULL;
     if (page >= RAM_PAGE) memory = ram + (page - RAM_PAGE) * AQ_PAGE_SIZE + offset;
-    if (page == VIDEO_PAGE) memory = AQVMemory() + offset;
-    if (page == CHARACTER_PAGE) memory = AQVCharacterMemory() + (offset & (AQV_CHRAM_SIZE - 1));
+    *write = NULL;
+    if (page == VIDEO_PAGE) return AQVMemory() + offset;
+    if (page == CHARACTER_PAGE) return AQVCharacterMemory() + (offset & (AQV_CHRAM_SIZE - 1));
     if (memory != NULL) { *write = memory;return memory; }
     *write = unwanted;                                                              // The rest can't be written.
     if (page < BOOT_PAGES) return bootROM;
@@ -111,14 +113,14 @@ static void KEEPINRAM(_SetBank)(int bank) {
     int page = banks[bank] & 0x3F;
     bool overlay = (banks[bank] & 0x40) != 0,readOnly = (banks[bank] & 0x80) != 0;
     for (int i = 0;i < 16;i++) {
-        uint8_t *write,*read = _Page(page,i * BLOCK,&write);
+        uint8_t *write;
+        const uint8_t *read = _Page(page,i * BLOCK,&write);
         if (page >= RAM_PAGE && readOnly && !(overlay && i >= 14)) write = unwanted; // Read only is only for RAM, and not
         if (overlay && (i == 12 || i == 13)) {                                      // for $3800-$3FFF with overlay.
-            uint8_t *text = AQVTextWindow(i - 12);                                  // $3000-$37FF, the text RAM
+            const uint8_t *text = AQVTextWindow(i - 12);                            // $3000-$37FF, the text RAM
             if (page != VIDEO_PAGE && page != CHARACTER_PAGE) read = text;          // (With those the page is read, and
             write = NULL;                                                           // writes go to both.)
         }
-        if (page == VIDEO_PAGE || page == CHARACTER_PAGE) write = NULL;
         int n = bank * 16 + i,base = n * BLOCK;
         readBlocks[n] = read - base;
         writeBlocks[n] = (write == NULL) ? NULL : write - base;
@@ -134,7 +136,7 @@ static void _SetAllBanks(void) {
 //      again half way, which is two instructions more on the board for every byte read.
 //
 #define BLOCKOF(table,address) \
-    (*(uint8_t **)((uint8_t *)(table) + (((uint32_t)(address) >> 10) * sizeof(uint8_t *))))
+    (*(__typeof__(&(table)[0]))((uintptr_t)(table) + (((uint32_t)(address) >> 10) * sizeof(uint8_t *))))
 
 static inline __attribute__((always_inline)) uint8_t _Read(uint16_t address) {
     uint32_t a = address;
@@ -147,12 +149,10 @@ static inline __attribute__((always_inline)) uint8_t _Read(uint16_t address) {
  */
 static void KEEPINRAM(_WriteVideo)(uint16_t address,uint8_t data) {
     int offset = address & (AQ_PAGE_SIZE - 1),page = banks[address >> 14] & 0x3F;
-    if (_Read(address) == data && !(banks[address >> 14] & 0x40)) return;           // No change
-    AQVWaitForLines();
     if ((banks[address >> 14] & 0x40) && offset >= 0x3000 && offset < 0x3800)       // The text RAM, and what is under it
-        AQVTextWindow((offset - 0x3000) / BLOCK)[offset % BLOCK] = data;            // (but RAM isn't written).
-    if (page == VIDEO_PAGE) AQVMemory()[offset] = data;
-    if (page == CHARACTER_PAGE) AQVCharacterMemory()[offset & (AQV_CHRAM_SIZE - 1)] = data;
+        AQVWriteMemory(AQVTextWindow((offset - 0x3000) / BLOCK) + offset % BLOCK,data); // (but RAM isn't written).
+    if (page == VIDEO_PAGE) AQVWriteMemory(AQVMemory() + offset,data);
+    if (page == CHARACTER_PAGE) AQVWriteMemory(AQVCharacterMemory() + (offset & (AQV_CHRAM_SIZE - 1)),data);
 }
 
 static inline __attribute__((always_inline)) void _Write(uint16_t address,uint8_t data) {
@@ -173,8 +173,8 @@ uint8_t AQReadPage(int page,uint16_t offset) {
 void AQWritePage(int page,uint16_t offset,uint8_t data) {
     uint8_t *write;
     offset &= AQ_PAGE_SIZE - 1;
-    _Page(page & 0x3F,offset & ~(BLOCK - 1),&write);
-    write[offset % BLOCK] = data;
+    const uint8_t *read = _Page(page & 0x3F,offset & ~(BLOCK - 1),&write);
+    if (write != NULL) write[offset % BLOCK] = data; else AQVWriteMemory(read + offset % BLOCK,data);
 }
 
 /**

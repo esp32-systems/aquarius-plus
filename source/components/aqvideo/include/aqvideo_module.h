@@ -11,7 +11,7 @@
 //
 //      The machine calls AQVStartLine() at the start of each line, which counts lines and sets
 //      the interrupts, and AQVDrawLine() at the end of it, which draws it on the display. On
-//      the board core 1 does the drawing, from a copy of the registers (video_output.c).
+//      the board core 1 does the drawing, from a copy of the registers (aqvideo_output.c).
 //
 //      See documents/hardware.md for the hardware, documents/components/aqvideo.md for this.
 //
@@ -46,9 +46,10 @@ int AQVGetLine(void);                                                           
 bool AQVInPicture(void);                                                            // On lines 16-215 ($FD)
 bool AQVIRQ(void);                                                                  // The state of the interrupt
 
-uint8_t *AQVMemory(void);                                                           // The video RAM, 16K
-uint8_t *AQVCharacterMemory(void);                                                  // The character RAM, 2K
-uint8_t *AQVTextWindow(int half);                                                   // 1K of text RAM : $3000 (0), $3400 (1)
+const uint8_t *AQVMemory(void);                                                     // The video RAM, 16K
+const uint8_t *AQVCharacterMemory(void);                                            // The character RAM, 2K
+const uint8_t *AQVTextWindow(int half);                                             // 1K of text RAM : $3000 (0), $3400 (1)
+void AQVWriteMemory(const uint8_t *where,uint8_t data);                             // Write in one of those.
 
 void AQVStartLine(int line);
 void AQVDrawLine(void);
@@ -64,5 +65,5 @@ typedef struct {
 } AQVLINETIMES;
 
 void AQVGetLineTimes(AQVLINETIMES *t);                                              // Since the last call
-void AQVWaitForLines(void);                                                         // Before a change to the memory above
+void AQVWaitForLines(void);                                                         // Until all those queued are on the display
 void AQVGetText(uint8_t *text,uint8_t *colours,int *columns,int *rows);             // The text screen, as it is shown

@@ -50,9 +50,23 @@ typedef struct {
     AQVSPRITE sprites[64];
 } AQVSTATE;
 
-extern uint8_t aqvRAM[AQV_VRAM_SIZE];
-extern uint8_t aqvCharacters[AQV_CHRAM_SIZE];
-extern uint8_t aqvText[2048],aqvTextColours[2048];                                  // The text RAM is 2048 pairs.
+//
+//      The memory. The text RAM is 2048 pairs of a character and its colours. In 40 columns the
+//      Z80 sees 1024 characters then their colours, from one half or the other ; in 80 columns
+//      all the characters or all the colours. So it is kept as two arrays.
+//
+typedef struct {
+    uint8_t ram[AQV_VRAM_SIZE];
+    uint8_t characters[AQV_CHRAM_SIZE];
+    uint8_t text[2048],textColours[2048];
+} AQVMEMORY;
+
+extern AQVMEMORY aqvMemory;                                                         // As the Z80 sees it
+#ifdef RUNTIME
+#define aqvShown    aqvMemory                                                       // and as the lines are drawn from it : on the
+#else                                                                               // board core 1 has its own, which is changed
+extern AQVMEMORY aqvShown;                                                          // when it gets to the line.
+#endif
 
 //
 //      Everything is two pixels wide, unless there is 80 column text.
@@ -64,3 +78,5 @@ static inline bool AQVIsDouble(const AQVSTATE *s) {
 int AQVRenderLine(const AQVSTATE *s,int line,uint8_t *out);                         // To palette entries, returns the width
 void AQVOutputInitialise(void);
 void AQVOutputLine(const AQVSTATE *s,bool changed,int line);                        // Draw it, and put it on the display.
+void AQVOutputWrite(int offset,uint8_t data);                                       // A change to aqvMemory, after that line
+void AQVOutputMemory(void);                                                         // All of it has changed.
