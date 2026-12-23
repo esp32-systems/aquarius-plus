@@ -11,9 +11,10 @@
 #
 #       python3 z80gen.py <directory>
 #
-#       Writes four files of switch cases, which z80_execute.h includes inside its switches :
+#       Writes these files of switch cases, which z80_execute.h includes inside its switches :
 #
 #           z80_main.h      unprefixed instructions
+#           z80_labels.h    a table of where each of those is
 #           z80_index.h     DD and FD prefixed (IX or IY, as XY) : those that don't use HL,
 #                           H, L or (HL) are not there, and run as unprefixed (default)
 #           z80_cb.h        CB prefixed (and DD CB / FD CB, with the address worked out)
@@ -207,16 +208,21 @@ class Generator(object):
             return ("cycles += %s();" % name,16)
         return None
 
-def write(fileName,title,cases):
+def write(fileName,title,cases,form = "case 0x%02X: %s cycles += %d;break;\n"):
     with open(fileName,"w") as h:
         h.write("//\n//      %s : made by scripts/z80gen.py, do not edit.\n//\n" % title)
         for op,code in cases:
             if code is not None:
-                h.write("case 0x%02X: %s cycles += %d;break;\n" % (op,code[0],code[1]))
+                h.write(form % (op,code[0],code[1]))
 
 out = sys.argv[1] if len(sys.argv) > 1 else "."
 plain,index = Generator(False),Generator(True)
-write(os.path.join(out,"z80_main.h"),"Unprefixed instructions",[ (op,plain.main(op)) for op in range(256) ])
+write(os.path.join(out,"z80_main.h"),"Unprefixed instructions",[ (op,plain.main(op)) for op in range(256) ],
+      "OP(0x%02X) %s cycles += %d;NEXT;\n")
+with open(os.path.join(out,"z80_labels.h"),"w") as h:
+    h.write("//\n//      Where each unprefixed instruction is : made by scripts/z80gen.py, do not edit.\n//\n")
+    for op in range(0,256,8):
+        h.write(",".join("&&op_0x%02X" % n for n in range(op,op + 8)) + ("," if op < 248 else "") + "\n")
 write(os.path.join(out,"z80_index.h"),"DD/FD prefixed instructions (the prefix's 4 T-states included)",
       [ (op,(lambda c: None if c is None else (c[0],c[1] + 4))(index.main(op))) for op in range(256) ])
 write(os.path.join(out,"z80_cb.h"),"CB prefixed instructions",[ (op,plain.cb(op)) for op in range(256) ])

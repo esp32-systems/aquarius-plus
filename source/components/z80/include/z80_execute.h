@@ -372,6 +372,13 @@ INLINE int Z_OUTD(Z80LOCAL *s) { _OUTBlock(-1);return 0; }
 INLINE int Z_OTIR(Z80LOCAL *s) { _OUTBlock(1);REPEAT(B != 0); }
 INLINE int Z_OTDR(Z80LOCAL *s) { _OUTBlock(-1);REPEAT(B != 0); }
 
+//
+//      Each unprefixed instruction ends by going straight to the next one's code : the processor
+//      guesses where a jump goes by where it is, so it is right more often than with one for all.
+//
+#define OP(n)   op_##n: case n:
+#define NEXT    { if (cycles >= s->limit) goto stopped; s->r++;opcode = FETCH(PC++);goto *labels[opcode]; }
+
 // *******************************************************************************************
 //
 //                                      The run loop
@@ -418,6 +425,9 @@ int Z80ExecuteInstructions(int cyclesWanted) {
     Z80LOCAL *s = &local;
     int cycles = 0;
     uint16_t ea;
+    static const void *const labels[256] = {
+        #include "../src/z80_labels.h"
+    };
     while (cycles < cyclesWanted) {
         if (z80.irq | z80.nmi) cycles += _Z80Interrupt(s);
         s->limit = cyclesWanted;
@@ -442,14 +452,14 @@ int Z80ExecuteInstructions(int cyclesWanted) {
             uint8_t opcode = FETCH(PC++);
             switch (opcode) {
                 #include "../src/z80_main.h"
-                case 0xCB:                                                          // CB : bit instructions
+                OP(0xCB)                                                            // CB : bit instructions
                     opcode = FETCH(PC++);s->r++;
                     ea = HL;
                     switch (opcode) {
                         #include "../src/z80_cb.h"
                     }
                     break;
-                case 0xED:                                                          // ED : the others
+                OP(0xED)                                                            // ED : the others
                     opcode = FETCH(PC++);s->r++;
                     switch (opcode) {
                         #include "../src/z80_ed.h"
@@ -457,8 +467,8 @@ int Z80ExecuteInstructions(int cyclesWanted) {
                             cycles += 8;break;                                      // (NOP)
                     }
                     break;
-                case 0xDD:                                                          // DD and FD : IX and IY
-                case 0xFD: {
+                OP(0xDD)                                                            // DD and FD : IX and IY
+                OP(0xFD) {
                     Z80PAIR *xy = (opcode == 0xDD) ? &z80.ix : &z80.iy;
                     #define XY  (*xy)
                     opcode = FETCH(PC++);s->r++;
@@ -483,6 +493,7 @@ int Z80ExecuteInstructions(int cyclesWanted) {
                 }
             }
         } while (cycles < s->limit);
+        stopped: ;
     }
     z80.pc = PC;z80.af.b.h = A;z80.af.b.l = F;z80.r = s->r;
     z80.totalCycles += cycles;
@@ -577,3 +588,5 @@ int Z80ExecuteInstructions(int cyclesWanted) {
 #undef EI
 #undef RETN
 #undef INLINE
+#undef OP
+#undef NEXT
