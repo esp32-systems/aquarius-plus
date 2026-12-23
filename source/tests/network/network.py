@@ -269,7 +269,26 @@ def HTTPS():                                                                    
         Check("a certificate nobody signed",Open("https://{0}:{1}/hello".format(address,server.server_address[1])),OTHER)
         server.shutdown();server.server_close()
 
-PARTS = { "late":Late,"tcp":TCP,"http":HTTP,"https":HTTPS }
+def Clock():                                                                    # The time is this PC's, and so is a new file's.
+    link.Command("PAUSE")
+    end = time.time() + 20                                                      # (It may only just have started.)
+    while True:
+        r = ESP(0x03,0)
+        now = time.localtime()
+        if r[1:5].decode() == str(now.tm_year) or time.time() > end:
+            break
+        time.sleep(0.5)
+    text = r[1:-1].decode()
+    print("  It says",text)
+    Check("the time",abs(time.mktime(time.strptime(text,"%Y%m%d%H%M%S")) - time.time()) < 3,True)
+    name = b"/clocktest.tmp\0"
+    n = ESP(OPEN,0x09,*name)[0];Write(n,b"x");Close(n)
+    r = ESP(STAT,*name);ESP(0x19,*name)
+    d,t = r[1] | r[2] << 8,r[3] | r[4] << 8
+    made = time.mktime((1980 + (d >> 9),d >> 5 & 15,d & 31,t >> 11,t >> 5 & 63,(t & 31) * 2,0,0,-1))
+    Check("a new file's date",abs(made - time.time()) < 5,True)
+
+PARTS = { "clock":Clock,"late":Late,"tcp":TCP,"http":HTTP,"https":HTTPS }
 
 def Main():
     global link,address

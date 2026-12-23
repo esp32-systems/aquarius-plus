@@ -11,7 +11,11 @@
 
 #include "network_module_local.h"
 
+static bool isOn = true;
+
 void NETInitialise(void) {}
-NETSTATE NETGetState(void) { return NET_READY; }
-const char *NETGetAddress(void) { return "This computer's"; }
-bool NETWaitReady(void) { return true; }
+void NETSetOn(bool on) { isOn = on; }
+bool NETIsOn(void) { return isOn; }
+NETSTATE NETGetState(void) { return isOn ? NET_READY : NET_OFF; }
+const char *NETGetAddress(void) { return isOn ? "This computer's" : ""; }
+bool NETWaitReady(void) { return isOn; }

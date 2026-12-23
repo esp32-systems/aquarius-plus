@@ -21,6 +21,8 @@
 //
 bool NETWaitReady(void);                                                            // If it is starting. false : there is none
 
+void NETStartClock(void);
+
 //
 //      HTTP, which is ESP-IDF's client on the board (http.c), and libcurl on the PC (the runtime's).
 //      Only the network's thread calls these.

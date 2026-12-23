@@ -42,6 +42,14 @@ typedef enum { NET_OFF,NET_BROKEN,NET_NOCABLE,NET_NOADDRESS,NET_READY } NETSTATE
 
 void NETInitialise(void);                                                           // Start it. It doesn't wait.
 NETSTATE NETGetState(void);
+void NETSetOn(bool on);                                                             // Turn it on or off. It takes a moment.
+bool NETIsOn(void);
+
+#define NET_ZONES           (15)                                                    // Time zones (the board's : clock.c)
+#define NET_ZONE_START      (1)
+void NETSetZone(int n);
+int NETGetZone(void);
+const char *NETGetZoneName(void);
 const char *NETGetAddress(void);                                                    // Its own, as text, "" if it has none
 
 NETREQUEST *NETAsk(NETACTION action,int connection,const void *data,int size);      // NULL if there is no memory

@@ -293,9 +293,9 @@ The parts :
 - [x] `tcp://` on the PC, with sockets.
 - [x] `http://` and `https://` on the PC, with the system's libcurl. If it isn't there when building, they return an error.
 - [ ] The board's Ethernet : started, an address from DHCP, the cable in or out, all without delaying the start.
-- [ ] `tcp://` on the board.
-- [ ] `http://` and `https://` on the board, with ESP-IDF's client and its certificates.
-- [ ] The board's clock set from the network, as the real ESP32 does, for `GETDATETIME` and file dates.
+- [x] `tcp://` on the board.
+- [x] `http://` and `https://` on the board, with ESP-IDF's client and its certificates.
+- [x] The board's clock set from the network, as the real ESP32 does, for `GETDATETIME` and file dates.
 - [ ] The menu shows the network's state and address, and can turn it off.
 - [ ] **Done when** a test against a small local server covers every reply and error case, on the PC,
 - [ ] and on the board,

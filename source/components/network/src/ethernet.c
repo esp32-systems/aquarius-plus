@@ -27,10 +27,13 @@
 #define PHY_MDC_GPIO    (31)
 #define PHY_MDIO_GPIO   (52)
 #define PHY_CLOCK_GPIO  (50)
+#define SWITCH_MS       (100)                                                       // How often it sees if it should be on
 #define START_CORE      (1)
 #define START_PRIORITY  (2)
 
-static volatile NETSTATE state = NET_OFF;
+static volatile NETSTATE state = NET_NOCABLE;
+static volatile bool isOn = true;                                                   // What is wanted
+static esp_eth_handle_t handle = NULL;
 static char address[16] = "";
 
 /**
@@ -59,6 +62,7 @@ static esp_err_t _StartEthernet(void) {
     esp_err_t error = esp_netif_init();
     if (error == ESP_OK) error = esp_event_loop_create_default();
     if (error != ESP_OK) return error;
+    NETSetZone(NETGetZone());
     esp_netif_config_t netifConfig = ESP_NETIF_DEFAULT_ETH();
     esp_netif_t *netif = esp_netif_new(&netifConfig);
 
@@ -75,19 +79,29 @@ static esp_err_t _StartEthernet(void) {
     if (netif == NULL || mac == NULL || phy == NULL) return ESP_ERR_NO_MEM;
 
     esp_eth_config_t config = ETH_DEFAULT_CONFIG(mac,phy);
-    esp_eth_handle_t handle = NULL;
     error = esp_eth_driver_install(&config,&handle);
     if (error == ESP_OK) error = esp_netif_attach(netif,esp_eth_new_netif_glue(handle));
     if (error == ESP_OK) error = esp_event_handler_register(ETH_EVENT,ESP_EVENT_ANY_ID,_Event,NULL);
     if (error == ESP_OK) error = esp_event_handler_register(IP_EVENT,ESP_EVENT_ANY_ID,_Event,NULL);
-    state = NET_NOCABLE;                                                            // Until it says otherwise
-    if (error == ESP_OK) error = esp_eth_start(handle);
+    if (error == ESP_OK) NETStartClock();
     return error;
 }
 
-static void _StartTask(void *unused) {
+/**
+ * @brief      The task that starts it, and then turns it on and off when that is wanted.
+ */
+static void _EthernetTask(void *unused) {
+    bool isRunning = false;
     esp_err_t error = _StartEthernet();
-    if (error != ESP_OK) { state = NET_BROKEN;LOG("The Ethernet doesn't start (%s)",esp_err_to_name(error)); }
+    while (error == ESP_OK) {
+        if (isOn != isRunning) {
+            isRunning = !isRunning;
+            error = isRunning ? esp_eth_start(handle) : esp_eth_stop(handle);
+        }
+        vTaskDelay(pdMS_TO_TICKS(SWITCH_MS));
+    }
+    state = NET_BROKEN;
+    LOG("The Ethernet doesn't work (%s)",esp_err_to_name(error));
     vTaskDelete(NULL);
 }
 
@@ -95,11 +109,13 @@ void NETInitialise(void) {
     static bool isStarted = false;
     if (isStarted) return;
     isStarted = true;
-    xTaskCreatePinnedToCore(_StartTask,"ethernet",4096,NULL,START_PRIORITY,NULL,START_CORE);
+    xTaskCreatePinnedToCore(_EthernetTask,"ethernet",4096,NULL,START_PRIORITY,NULL,START_CORE);
 }
 
-NETSTATE NETGetState(void) { return state; }
-const char *NETGetAddress(void) { return address; }
+void NETSetOn(bool on) { isOn = on; }
+bool NETIsOn(void) { return isOn; }
+NETSTATE NETGetState(void) { return isOn ? state : NET_OFF; }
+const char *NETGetAddress(void) { return (NETGetState() == NET_READY) ? address : ""; }
 
 /**
  * @brief      If it is starting, or is waiting for an address, give it time to. Only the
@@ -109,6 +125,6 @@ const char *NETGetAddress(void) { return address; }
  */
 bool NETWaitReady(void) {
     uint32_t start = COMClock();
-    while (state != NET_READY && state != NET_BROKEN && COMClock() - start < NET_TIMEOUT) vTaskDelay(pdMS_TO_TICKS(20));
-    return state == NET_READY;
+    while (isOn && state != NET_READY && state != NET_BROKEN && COMClock() - start < NET_TIMEOUT) vTaskDelay(pdMS_TO_TICKS(20));
+    return NETGetState() == NET_READY;
 }
