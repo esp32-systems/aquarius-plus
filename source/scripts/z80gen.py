@@ -123,6 +123,7 @@ class Generator(object):
         if z == 1:
             if q == 0:
                 if ix and p != 2: return None
+                if p == 3: return None if ix else ("POPAF();",10)
                 return ("%s = POP();" % self.rp2(p),10)
             if p == 0: return None if ix else ("PC = POP();WZ = PC;",10)
             if p == 1: return None if ix else ("EXX();",4)
@@ -141,7 +142,7 @@ class Generator(object):
                      None,
                      ("{ uint16_t t = DE;DE = HL;HL = t; }",4),
                      ("z80.iff1 = z80.iff2 = false;",4),
-                     ("z80.iff1 = z80.iff2 = true;z80.eiDelay = true;",4) ][y]
+                     ("EI();",4) ][y]
         if z == 4:
             return None if ix else ("ea = FETCH16();WZ = ea;PC += 2;if (%s) { PUSH(PC);PC = ea;cycles += 7; }" % CC[y],10)
         if z == 5:
@@ -195,10 +196,10 @@ class Generator(object):
                 if q == 0: return ("ea = FETCH16();PC += 2;WRITE16(ea,%s);WZ = ea + 1;" % self.rp(p),20)
                 return ("ea = FETCH16();PC += 2;%s = READ16(ea);WZ = ea + 1;" % self.rp(p),20)
             if z == 4: return ("NEG();",8)
-            if z == 5: return ("PC = POP();WZ = PC;z80.iff1 = z80.iff2;",14)
+            if z == 5: return ("RETN();",14)
             if z == 6: return ("z80.im = %d;" % [0,0,1,2,0,0,1,2][y],8)
-            return [ ("z80.i = A;",9),("z80.r = A;z80.r7 = A & 0x80;",9),
-                     ("A = z80.i;LDAIR();",9),("A = (z80.r & 0x7F) | z80.r7;LDAIR();",9),
+            return [ ("z80.i = A;",9),("s->r = A;z80.r7 = A & 0x80;",9),
+                     ("A = z80.i;LDAIR();",9),("A = (s->r & 0x7F) | z80.r7;LDAIR();",9),
                      ("RRD();",18),("RLD();",18),("",8),("",8) ][y]
         if x == 2 and z <= 3 and y >= 4:
             name = [ [ "LDI","CPI","INI","OUTI" ],[ "LDD","CPD","IND","OUTD" ],

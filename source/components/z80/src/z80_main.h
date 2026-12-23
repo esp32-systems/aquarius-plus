@@ -239,7 +239,7 @@ case 0xEC: ea = FETCH16();WZ = ea;PC += 2;if ((F & FP)) { PUSH(PC);PC = ea;cycle
 case 0xEE: XOR8(FETCH(PC++)); cycles += 7;break;
 case 0xEF: PUSH(PC);PC = 0x28;WZ = PC; cycles += 11;break;
 case 0xF0: if (!(F & FS)) { PC = POP();WZ = PC;cycles += 6; } cycles += 5;break;
-case 0xF1: AF = POP(); cycles += 10;break;
+case 0xF1: POPAF(); cycles += 10;break;
 case 0xF2: ea = FETCH16();WZ = ea;if (!(F & FS)) PC = ea; else PC += 2; cycles += 10;break;
 case 0xF3: z80.iff1 = z80.iff2 = false; cycles += 4;break;
 case 0xF4: ea = FETCH16();WZ = ea;PC += 2;if (!(F & FS)) { PUSH(PC);PC = ea;cycles += 7; } cycles += 10;break;
@@ -249,7 +249,7 @@ case 0xF7: PUSH(PC);PC = 0x30;WZ = PC; cycles += 11;break;
 case 0xF8: if ((F & FS)) { PC = POP();WZ = PC;cycles += 6; } cycles += 5;break;
 case 0xF9: SP = HL; cycles += 6;break;
 case 0xFA: ea = FETCH16();WZ = ea;if ((F & FS)) PC = ea; else PC += 2; cycles += 10;break;
-case 0xFB: z80.iff1 = z80.iff2 = true;z80.eiDelay = true; cycles += 4;break;
+case 0xFB: EI(); cycles += 4;break;
 case 0xFC: ea = FETCH16();WZ = ea;PC += 2;if ((F & FS)) { PUSH(PC);PC = ea;cycles += 7; } cycles += 10;break;
 case 0xFE: CP8(FETCH(PC++)); cycles += 7;break;
 case 0xFF: PUSH(PC);PC = 0x38;WZ = PC; cycles += 11;break;
