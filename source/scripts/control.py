@@ -544,7 +544,7 @@ def Run(link,words,args):
         storage.MakeDirectory(words[0])
     elif command == "reset":
         Need(words,0,1,"reset [cold]")
-        link.Command("RESET","1" if words else "0")
+        link.Command("RESET","1" if words else "0","1")
     elif command == "pause":
         link.Command("PAUSE")
     elif command == "resume":

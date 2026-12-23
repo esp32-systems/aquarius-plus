@@ -269,9 +269,9 @@ They come early because they are how everything after is tested.
 ### 9. The menu
 
 - [x] The menu itself, on Print Screen, with warm and cold reset.
-- [x] Speed : normal, always turbo, flat out.
-- [ ] Input : keyboard as hand controller, mouse sensitivity.
-- [ ] Skip the start screen.
+- [x] Speed : normal, always 7.16MHz, or turbo (flat out).
+- [x] Input : keyboard as hand controller, mouse sensitivity.
+- [x] Skip the start screen.
 - [ ] The video timing, 640 x 480 (what it starts in) or 704 x 480.
 - [ ] A text screenshot.
 - [ ] Settings are kept in a file on the storage.

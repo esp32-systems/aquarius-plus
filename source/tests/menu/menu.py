@@ -80,6 +80,7 @@ def Resets():
     link.Command("KEYS","0",control.Hex(bytes([control.KEYS["z"],control.KEYS["print"]])))
     Check("its keys aren't seen",(link.Command("IN","FEFF"),link.Command("IN","DFFF"),link.Command("IN","BFFF"),link.Command("IN","FA")),("FF","FF","FF","00"))
     link.Command("KEYS","0");link.Command("RESUME")
+    Open("Skip");Press("return","esc")                                          # (So that it waits at the first screen)
     for item,cold in (("Reset",False),("Reset, clearing",True)):
         control.WriteMemory(link,45,0x1234,bytes([0x5A]))
         Open(item)
@@ -88,14 +89,15 @@ def Resets():
         control.WaitScreen(link,"RETURN key",15)                                # (And RETURN hasn't gone past it.)
         Check(item + ", memory",control.ReadMemory(link,45,0x1234,1)[0],0 if cold else 0x5A)
         Check(item + ", warm bit",int(link.Command("IN","FB"),16) >> 7,0 if cold else 1)
+    Open("Skip");Press("return","esc")
 
 def Speeds():
     def Measure():                                                              # T-states a frame, and frames a second
         a = control.Stats(link);time.sleep(0.6);b = control.Stats(link)
         return (b[1] - a[1]) / (b[3] - a[3]),(b[3] - a[3]) * 1e6 / (b[0] - a[0])
     link.Command("RESET","1");link.Command("RESUME");control.WaitScreen(link,"RETURN key",15)
-    for key,name,cycles,flat in (("right","Turbo",119318,False),("return","Flat out",59659,True),("right","Normal",59659,False),
-                                 ("left","Flat out",59659,True),("left","Turbo",119318,False),("left","Normal",59659,False)):
+    for key,name,cycles,flat in (("right","7.16MHz",119318,False),("return","Turbo",59659,True),("right","Normal",59659,False),
+                                 ("left","Turbo",59659,True),("left","7.16MHz",119318,False),("left","Normal",59659,False)):
         Open("Speed");Press(key)
         Check("speed",Value("Speed"),name)
         Press("esc")
@@ -103,7 +105,66 @@ def Speeds():
         Check(name + ", T-states a frame",abs(c - cycles) < cycles * 0.01,True)
         Check(name + ", frames a second",(f > 100) if flat else abs(f - 59.94) < 2.5,True)
 
-PARTS = { "resets":Resets,"speeds":Speeds }
+def Inputs():
+    link.Command("RESET","1");link.Command("RESUME");control.WaitScreen(link,"RETURN key",15)
+    def Hand():                                                                 # With cursor up held
+        link.Command("KEYS","0",control.Hex(bytes([control.KEYS["up"]])))
+        time.sleep(0.05)
+        link.Command("PAUSE");link.Command("OUT","F7","E");value = link.Command("IN","F6")
+        link.Command("KEYS","0");link.Command("RESUME");time.sleep(0.05)
+        return value
+    Check("not a hand controller",Hand(),"FF")
+    for name,wanted in (("On","FB"),("Off","FF")):
+        Open("Hand");Press("return")
+        Check("hand controller",Value("Hand control by keys"),name)
+        Press("esc")
+        Check("hand controller " + name,Hand(),wanted)
+    def Moved():                                                                # How far 80 moves the mouse
+        def X(dx):
+            link.Command("REPORT","M","0",control.Hex(bytes([dx & 255,dx >> 8 & 255] + [0] * 7)))
+            reply = bytes.fromhex(link.Command("ESP32","0C"))
+            return reply[1] | reply[2] << 8
+        X(-9999)
+        return X(80)
+    Check("mouse",Moved(),20)
+    for key,n in [("right",n) for n in (3,2,1,8)] + [("left",n) for n in (1,2,3,4)]:
+        Open("Mouse");Press(key)
+        Check("mouse speed",Value("Mouse speed"),"1/{0}".format(n))
+        Press("esc")
+        Check("mouse at 1/{0}".format(n),Moved(),80 // n)
+
+def Skips():
+    where = 0x23D2
+    control.WaitScreen(link,"BASIC",15)                                         # (Either screen has that.)
+    code = control.ReadMemory(link,60,where,6)
+    Check("the code it changes",code.hex(),"cafd00c38900")
+    def Start(item):                                                            # Which screen is it, and is the ROM as it was ?
+        link.Command("POKE","3000","20" * 1000)                                 # A warm reset leaves what was there.
+        Open(item);Press("return")
+        seen = ""
+        for i in range(100):
+            text = "\n".join(control.ScreenText(link))
+            if "RETURN key" in text:
+                seen = "first"
+                break
+            if "plusBASIC" in text and "Ok" in text:
+                seen = "BASIC"
+                break
+            time.sleep(0.05)
+        time.sleep(0.2)
+        return seen,control.ReadMemory(link,60,where,6).hex()
+    for on,key,wanted in ((True,None,"BASIC"),(False,"return","first"),(True,"right","BASIC")):
+        Open("Skip")
+        if key:
+            Press(key)
+        Check("skip",Value("Skip first screen"),"On" if on else "Off")
+        Press("esc")
+        for item in ("Reset","Reset, clearing","Reset"):
+            Check("{0}, {1}".format(item,on),Start(item),(wanted,code.hex()))
+    control.Type(link,"PRINT 12*12\\n",10)
+    control.WaitScreen(link," 144",5)
+
+PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips }
 
 def Main():
     global link

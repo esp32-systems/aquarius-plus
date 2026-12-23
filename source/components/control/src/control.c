@@ -38,7 +38,8 @@
 //      IN <port> [n]               OK <data> : read a port, n times, as the Z80 does (16 bits)
 //      OUT <port> <value>          Write a port
 //      ESP32 <data>                OK <data> : a message to the ESP32, and its reply
-//      RESET <cold>                0 the reset key, 1 off and on
+//      RESET <cold> [skip]         0 the reset key, 1 off and on ; 1 to skip the first screen, if
+//                                  that is chosen (without it, it is always shown)
 //      PAUSE, RESUME               Stop and start the Aquarius+
 //      RUN <frames>                Run that many frames, then pause
 //      SPEED [n]                   OK <n> : times real speed, 0 flat out
@@ -424,9 +425,9 @@ static void _Run(void) {
 }
 
 static void _Reset(void) {
-    uint32_t cold = 0;
-    _Number(1,&cold);
-    AQReset(cold != 0);
+    uint32_t cold = 0,skip = 0;
+    _Number(1,&cold);_Number(2,&skip);
+    if (skip != 0) AQRestart(cold != 0); else AQReset(cold != 0);
     _Reply("OK");
 }
 

@@ -38,6 +38,7 @@
 #define ROWS            (AQ_MENU_ROWS)                                              // and down
 #define FIRST_ROW       (2)                                                         // Of the items
 #define VALUE_COLUMN    (22)                                                        // Where their values are
+#define MOUSE_SPEEDS    (8)
 #define SCALE           (3)                                                         // Pixel size
 #define CELL            (8 * SCALE)                                                 // A character's size
 #define BOX_WIDTH       ((COLUMNS + 2) * CELL)                                      // With a character's border
@@ -69,8 +70,8 @@ static char text[ROWS][COLUMNS+1];                                              
 //
 // *******************************************************************************************
 
-static void _WarmReset(void) { AQMenuClose();AQReset(false); }
-static void _ColdReset(void) { AQMenuClose();AQReset(true); }
+static void _WarmReset(void) { AQMenuClose();AQRestart(false); }
+static void _ColdReset(void) { AQMenuClose();AQRestart(true); }
 
 //
 //      Speed : normal, never slower than 7.16MHz, or as fast as it will go.
@@ -78,7 +79,7 @@ static void _ColdReset(void) { AQMenuClose();AQReset(true); }
 static void _Speed(char *buffer,int size) {
     int speed = AQGetRunSpeed();
     if (speed > 1) snprintf(buffer,size,"%d times",speed);                          // (-speed or control.py)
-    else snprintf(buffer,size,"%s",(speed == 0) ? "Flat out" : AQGetTurbo() ? "Turbo" : "Normal");
+    else snprintf(buffer,size,"%s",(speed == 0) ? "Turbo" : AQGetTurbo() ? "7.16MHz" : "Normal");
 }
 
 static void _ChangeSpeed(int direction) {
@@ -88,11 +89,34 @@ static void _ChangeSpeed(int direction) {
     AQSetSpeed(now == 2 ? 0 : 1);
 }
 
+static void _OnOff(char *buffer,int size,bool on) { snprintf(buffer,size,"%s",on ? "On" : "Off"); }
+
+//
+//      The cursor keys, and Insert to Page Down above them, as the first hand controller.
+//
+static void _Controller(char *buffer,int size) { _OnOff(buffer,size,AQGetKeyboardController()); }
+static void _ChangeController(int direction) { AQSetKeyboardController(!AQGetKeyboardController()); }
+
+//
+//      The mouse's speed : its movement is divided by 1 to 8.
+//
+static void _MouseSpeed(char *buffer,int size) { snprintf(buffer,size,"1/%d",AQGetMouseDivisor()); }
+
+static void _ChangeMouseSpeed(int direction) {
+    AQSetMouseDivisor((AQGetMouseDivisor() - 1 - direction + MOUSE_SPEEDS) % MOUSE_SPEEDS + 1);
+}
+
+static void _Skip(char *buffer,int size) { _OnOff(buffer,size,AQGetSkipStart()); }
+static void _ChangeSkip(int direction) { AQSetSkipStart(!AQGetSkipStart()); }
+
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
     { NULL,NULL,NULL,NULL },
     { "Speed",_Speed,_ChangeSpeed,NULL },
+    { "Skip first screen",_Skip,_ChangeSkip,NULL },
+    { "Hand control by keys",_Controller,_ChangeController,NULL },
+    { "Mouse speed",_MouseSpeed,_ChangeMouseSpeed,NULL },
     { NULL,NULL,NULL,NULL },
     { "Close",NULL,NULL,AQMenuClose }
 };

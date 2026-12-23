@@ -30,6 +30,9 @@ typedef struct _AQROM {                                                         
 
 bool AQInitialise(const AQROM *roms);                                               // Set up and reset. false : a ROM is missing
 void AQReset(bool cold);                                                            // cold : as if turned off and on
+void AQRestart(bool cold);                                                          // The same, past the first screen if chosen
+void AQSetSkipStart(bool skip);                                                     // (To start with it is.)
+bool AQGetSkipStart(void);
 void AQRunFrame(bool draw);                                                         // Run a 60th of a second.
 uint32_t AQGetFrameCount(void);
 

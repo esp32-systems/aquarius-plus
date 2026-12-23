@@ -189,7 +189,7 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     #ifdef CPU_DEBUGGER
     if (isDown && DBGIsStopped()) return;                                           // It is the debugger's.
     #endif
-    if (isDown && code == KEY_ESC && (modifiers & MOD_CTRL)) { AQReset(false);return; } // The reset key
+    if (isDown && code == KEY_ESC && (modifiers & MOD_CTRL)) { AQRestart(false);return; } // The reset key
 
     if (isDown && AQMenuKey(code)) return;                                          // It is the menu's.
     if (AQControllerKey(code,isDown)) return;                                       // It is the hand controller's.

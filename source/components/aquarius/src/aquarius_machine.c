@@ -30,6 +30,9 @@
 
 #define RAM_PAGE        (32)                                                        // Pages 32-63 are the RAM,
 #define RAM_SIZE        (32 * AQ_PAGE_SIZE)
+#define PLUSBASIC_PAGE  (60)                                                        // Where its first 16K is loaded, and in it
+#define SKIP_ADDRESS    (0x23D2)                                                    // what goes to the first screen
+#define SKIP_FRAMES     (600)                                                       // The longest it can take to start
 #define CART_PAGE       (16)                                                        // 16-19 the cartridge port,
 #define CART_SIZE       (4 * AQ_PAGE_SIZE)
 #define VIDEO_PAGE      (20)                                                        // the video RAM,
@@ -57,6 +60,8 @@ static uint8_t systemControl;                                                   
 static bool alwaysTurbo = false;                                                    // The menu's : never slower than 7.16MHz
 static bool warmStart;
 static bool cassetteOut,printerOut,cpmBit;                                          // $FC, $FE, $FD : what was written
+static bool skipStart = true;                                                       // The menu's : no first screen
+static int skipping = 0;                                                            // Frames left to look for it
 static bool resetWanted = false;                                                    // $FB bit 7 was written.
 static bool testing = false;                                                        // A test program : port $D0 prints a
                                                                                     // character, $D1 ends with an exit code.
@@ -324,7 +329,8 @@ int Z80Execute(int cycles) { return Z80ExecuteInstructions(cycles); }
 // *******************************************************************************************
 
 #ifdef CPU_DEBUGGER
-static void _DebugReset(void) { AQReset(false); }
+static void _SkipStart(void);
+static void _DebugReset(void) { AQRestart(false); }
 
 //
 //      The debugger's lines : the banks, SYSCTRL, the line, VCTRL and the interrupts (those
@@ -359,7 +365,7 @@ bool AQInitialise(const AQROM *roms) {
     DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);
     DBGSetPages(AQReadPage,64,VIDEO_PAGE);
     #endif
-    AQReset(true);
+    AQRestart(true);
     return true;
 }
 
@@ -375,12 +381,44 @@ void AQReset(bool cold) {
     AQKeyboardReset();
     AQSoundReset();
     memset(banks,0,sizeof(banks));
-    systemControl = 0;warmStart = !cold;
+    systemControl = 0;warmStart = !cold;skipping = 0;
     cassetteOut = printerOut = cpmBit = false;
     resetWanted = false;
     _SetAllBanks();
     Z80Reset();
     Z80SetIRQ(false);
+}
+
+/**
+ * @brief      Reset, and skip the first screen ("Press RETURN key to start") if that is chosen.
+ *             AQReset() alone doesn't skip it.
+ */
+void AQRestart(bool cold) {
+    AQReset(cold);
+    if (skipStart && !testing) skipping = SKIP_FRAMES;
+}
+
+void AQSetSkipStart(bool skip) { skipStart = skip; }
+bool AQGetSkipStart(void) { return skipStart; }
+
+/**
+ * @brief      Skip the first screen, by a patch while it starts. Before the screen plusBASIC has
+ *             JP Z,$00FD (start BASIC, if there is a file that asks for that) then JP $0089 (the
+ *             screen). The second is made JP $00FD, once the ROM has been loaded in page 60, and
+ *             put back when it has been used. If they aren't there nothing is changed. This is
+ *             called after each line : loading the rest of the ROM takes far longer.
+ */
+static void _SkipStart(void) {
+    static const uint8_t code[5] = { 0xCA,0xFD,0x00,0xC3,0x89 };
+    uint8_t now[5];
+    for (int i = 0;i < 5;i++) now[i] = AQReadPage(PLUSBASIC_PAGE,SKIP_ADDRESS + i);
+    if (memcmp(now,code,4) != 0) return;
+    if (now[4] == code[4] && skipping > 1) AQWritePage(PLUSBASIC_PAGE,SKIP_ADDRESS + 4,0xFD);
+    bool isPast = (banks[0] & 0x3F) == PLUSBASIC_PAGE && z80.pc >= 0xFD && z80.pc < 0x10F;
+    if (now[4] == 0xFD && (isPast || skipping == 1)) {                              // Used, or it never was
+        AQWritePage(PLUSBASIC_PAGE,SKIP_ADDRESS + 4,code[4]);
+        skipping = 0;
+    }
 }
 
 /**
@@ -455,7 +493,7 @@ int AQGetSpeed(void) {
 static void KEEPINRAM(_RunZ80)(int cycles) {
     while (cyclesOver < cycles) {
         int done = Z80Execute(cycles - cyclesOver);
-        if (resetWanted) AQReset(false);
+        if (resetWanted) AQRestart(false);
         if (done == 0) break;                                                       // (The debugger : closing.)
         cyclesOver += done;
     }
@@ -483,6 +521,8 @@ void KEEPINRAM(AQRunFrame)(bool draw) {
             AQSoundAdvance(time);
         }
         if (draw) AQVDrawLine();
+        if (skipping != 0) _SkipStart();
     }
+    if (skipping > 1) skipping--;
     frameCount++;
 }
