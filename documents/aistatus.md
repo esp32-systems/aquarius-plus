@@ -12,9 +12,9 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 3 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py`. The machine test passes on the PC and the board, and ZEXDOC and ZEXALL pass on the PC.
-- The boot ROM runs, and waits for the ESP32, which is phase 4 and next. So nothing starts yet, and the display is a border.
-- The two AYs and the DAC are written, but not tested until phase 7. The video's drawing is written, but not tested until phases 5 and 6.
+- Phases 1 to 4 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files.
+- It starts, as far as BASIC's first screen, on the PC and the board. The keyboard isn't connected yet : that is phase 5, and next.
+- The two AYs and the DAC are written, but not tested until phase 7. The video's drawing is written ; 40 column text has been seen to work, and the rest is tested in phases 5 and 6.
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
 
@@ -27,6 +27,7 @@ make -C source/aquarius upload               build it, and write it to the board
 python3 source/scripts/control.py -h          control it, on the board (or -r, the PC's with -control)
 make -C source/tests/machine                 the machine's test, on the PC
 python3 source/scripts/control.py test source/tests/machine/build/machine.bin      the same, on the board
+python3 source/tests/esp32/esp32.py           the ESP32's test, on the board (or -r, as above)
 python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
 ```
 
@@ -49,4 +50,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 4.
+All of `plan.md` from phase 5.

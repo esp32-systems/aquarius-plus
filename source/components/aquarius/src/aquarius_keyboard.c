@@ -17,6 +17,7 @@
 static uint8_t matrix[8];                                                           // Each row, 0 bits are keys down.
 static uint8_t buffer[BUFFER_SIZE];                                                 // The characters typed
 static int readIndex = 0,writeIndex = 0;
+static int mode = 0;                                                                // AQKEY_ values
 
 /**
  * @brief      No keys down, and none typed.
@@ -52,3 +53,6 @@ uint8_t AQKeyBufferRead(void) {
 
 uint8_t AQKeyBufferPeek(void) { return (readIndex == writeIndex) ? 0 : buffer[readIndex]; }
 void AQKeyBufferClear(void) { readIndex = writeIndex = 0; }
+
+void AQKeyboardSetMode(int newMode) { mode = newMode; }
+int AQKeyboardGetMode(void) { return mode; }

@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "aquarius_module_local.h"
+#include "esp32_module.h"
 #include "aqvideo_module.h"
 #include "z80_module.h"
 #ifdef CPU_DEBUGGER
@@ -195,6 +196,10 @@ static uint8_t _In(uint16_t address) {
     switch (port) {
         case 0xF0: case 0xF1: case 0xF2: case 0xF3:
             return banks[port & 3];
+        case 0xF4:                                                                  // The ESP32
+            return ESPReadControl();
+        case 0xF5:
+            return ESPReadData();
         case 0xF6: case 0xF7: case 0xF8: case 0xF9:                                 // The AYs
             return AQSoundRead(port >= 0xF8);
         case 0xFA:                                                                  // The keyboard buffer
@@ -254,6 +259,10 @@ static void _Out(uint16_t address,uint8_t data) {
         case 0xF0: case 0xF1: case 0xF2: case 0xF3:
             if (banks[port & 3] != data) { banks[port & 3] = data;_SetBank(port & 3); }
             break;
+        case 0xF4:                                                                  // The ESP32
+            ESPWriteControl(data);break;
+        case 0xF5:
+            ESPWriteData(data);break;
         case 0xF6: case 0xF7: case 0xF8: case 0xF9:                                 // The AYs
             if (!(systemControl & CTL_NOSOUND)) AQSoundWrite(port >= 0xF8,(port & 1) != 0,data);
             break;
@@ -281,9 +290,11 @@ static void _Out(uint16_t address,uint8_t data) {
 uint8_t AQPeekPort(int port) {
     port &= 0xFF;
     if (port == 0xFA) return AQKeyBufferPeek();
+    if (port == 0xF5 && !(systemControl & CTL_NOPORTS)) return ESPPeekData();
     return _In(port);
 }
 
+uint8_t AQReadPort(int port) { return _In(port & 0xFF); }
 void AQWritePort(int port,uint8_t data) { _Out(port & 0xFF,data); }
 int AQGetBank(int bank) { return banks[bank & 3]; }
 
@@ -335,6 +346,7 @@ bool AQInitialise(const AQROM *roms) {
     if (ram == NULL) { LOG("No memory for the RAM");return false; }
     memset(nothing,0xFF,sizeof(nothing));
     AQVInitialise();
+    if (!ESPInitialise(roms)) { LOG("No memory for the ESP32");return false; }
     #ifdef CPU_DEBUGGER
     DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);
     DBGSetPages(AQReadPage,64,VIDEO_PAGE);

@@ -20,7 +20,17 @@
  *
  * @return     Error code (-ve) Handle (+ve or zero)
  */
-int32_t FSOpen(char *fileName) {
+int32_t FSOpen(char *fileName) { return FSOpenMode(fileName,FSMODE_READ|FSMODE_WRITE); }
+
+/**
+ * @brief      Open or create a file.
+ *
+ * @param      fileName  File to open
+ * @param[in]  mode      FSMODE_ values, added together
+ *
+ * @return     Error code (-ve) Handle (+ve or zero)
+ */
+int32_t FSOpenMode(char *fileName,int mode) {
     CHECKFSAVAILABLE();                                                             // Storage available ?
     FIL *pFile;
     if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;                        // Validate name
@@ -28,7 +38,13 @@ int32_t FSOpen(char *fileName) {
     if (newHandle < 0) return newHandle;                                            // Failed for some reason (probably too many open)
     int32_t err = FSGetValidateHandle(newHandle,false,(void **)&pFile);             // Validate the handle and get the file object.
     if (err != 0) LOG("Failure !!");
-    FRESULT fr = f_open(pFile,fileName,FA_READ|FA_WRITE);                           // Open for reading and writing.
+    BYTE access = 0;
+    if (mode & FSMODE_READ) access |= FA_READ;
+    if (mode & FSMODE_WRITE) access |= FA_WRITE;
+    if (mode & FSMODE_CREATE) access |= FA_CREATE_ALWAYS;
+    if (mode & FSMODE_NEW) access |= FA_CREATE_NEW;
+    if (mode & FSMODE_APPEND) access |= FA_OPEN_APPEND;
+    FRESULT fr = f_open(pFile,fileName,access);
     if (fr != FR_OK) {                                                              // Did it fail ?
         FSFreeRecord(newHandle);                                                    // If so don't need the new record
         return FSMapErrorCode(fr);                                                  // Return error code.
@@ -120,6 +136,17 @@ int32_t FSClose(int32_t handle) {
     FIL *pFile;
     int32_t err = FSGetValidateHandle(handle,false,(void **)&pFile);                // Validate the handle and get the file object.
     if (err != 0) return err;
+    FRESULT fr = f_close(pFile);
     FSFreeRecord(handle);                                                           // Free up the handle.
-    return FSMapErrorCode(f_close(pFile));
+    return FSMapErrorCode(fr);
+}
+
+/**
+ * @return     The size of an open file, or an error if -ve.
+ */
+int32_t FSSize(int32_t handle) {
+    CHECKFSAVAILABLE();                                                             // Storage available ?
+    FIL *pFile;
+    int32_t err = FSGetValidateHandle(handle,false,(void **)&pFile);
+    return (err != 0) ? err : (int32_t)f_size(pFile);
 }

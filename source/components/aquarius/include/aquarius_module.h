@@ -20,6 +20,7 @@ typedef struct _AQROM {                                                         
     const char *name;                                                               // NULL ends the list
     const uint8_t *data;
     uint32_t size;
+    uint16_t date,time;                                                             // As FAT has them, for esp:
 } AQROM;
 
 #define AQ_PAGE_SIZE        (0x4000)
@@ -37,6 +38,7 @@ void AQWriteMemory(uint16_t address,uint8_t data);
 uint8_t AQReadPage(int page,uint16_t offset);                                       // A page's memory (0-63), with no overlay
 void AQWritePage(int page,uint16_t offset,uint8_t data);
 uint8_t AQPeekPort(int port);                                                       // A port, with no side effects
+uint8_t AQReadPort(int port);                                                       // As the Z80 does
 void AQWritePort(int port,uint8_t data);
 int AQGetBank(int bank);                                                            // $F0-$F3
 void AQSetCartridge(const uint8_t *data,int size);                                  // 8K, 16K or more ; NULL for none
@@ -67,6 +69,16 @@ void AQRunFrames(uint32_t frames);                                              
 uint32_t AQFramesLeft(void);
 void AQDrawNextFrame(void);
 const AQSTATISTICS *AQGetStatistics(void);
+
+//
+//      The keyboard (aquarius_keyboard.c)
+//
+#define AQKEY_ON            (0x01)                                                  // The keyboard buffer's mode : it is used,
+#define AQKEY_ASCII         (0x02)                                                  // it has ASCII codes, not the Aquarius's,
+#define AQKEY_REPEAT        (0x04)                                                  // and keys repeat
+
+void AQKeyboardSetMode(int mode);
+int AQKeyboardGetMode(void);
 
 //
 //      Sound (aquarius_sound.c), and the hand controllers, which are on its ports

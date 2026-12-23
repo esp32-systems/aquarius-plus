@@ -216,16 +216,16 @@ They come early because they are how everything after is tested.
 
 ### 4. The ESP32 : messages and files
 
-- [ ] The message handler, taking a byte at a time, and the reply buffer.
-- [ ] The storage component extended : 10 files and 10 directories, dates, open modes, any case of name.
-- [ ] The file commands, with their exact replies and error codes.
-- [ ] The directory commands, with wildcards and 8.3 names.
-- [ ] Delete, rename, make directory, change directory, status.
-- [ ] The `esp:` files, from the built in ROMs.
-- [ ] Date and time, version, keyboard mode. Mouse and controller answer "not found" for now.
-- [ ] **Done when** a test calls every file command, including the error cases, on the PC,
-- [ ] and on the board,
-- [ ] and the boot ROM loads `boot.bin`, and that loads `sysrom.bin` (seen with the debugger).
+- [x] The message handler, taking a byte at a time, and the reply buffer.
+- [x] The storage component extended : 10 files and 10 directories, dates, open modes, any case of name.
+- [x] The file commands, with their exact replies and error codes.
+- [x] The directory commands, with wildcards and 8.3 names.
+- [x] Delete, rename, make directory, change directory, status.
+- [x] The `esp:` files, from the built in ROMs.
+- [x] Date and time, version, keyboard mode. Mouse and controller answer "not found" for now.
+- [x] **Done when** a test calls every file command, including the error cases, on the PC,
+- [x] and on the board,
+- [x] and the boot ROM loads `boot.bin`, and that loads `sysrom.bin` (seen with the debugger).
 
 ### 5. Text and the keyboard : BASIC starts
 

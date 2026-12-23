@@ -98,7 +98,7 @@ static void _Help(void) {
     printf("  -uart            the UART on TCP port 6511\n");
     printf("  --help           show this, and stop\n\n");
     printf("Files on the storage are found in the storage directory, and can be in directories\n");
-    printf("in it (games/name). A full path on the PC (/home/me/name) is used as it is.\n");
+    printf("in it (games/name).\n");
     if (APP_HELP[0] != '\0') printf("\n%s options :\n%s",APP_NAME,APP_HELP);
 }
 

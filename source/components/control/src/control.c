@@ -36,6 +36,7 @@
 //      PAGEWRITE <page> <offset> <data>
 //      PORTS                       OK <data> : what $E0-$FF read, with no side effects
 //      OUT <port> <value>          Write a port
+//      ESP32 <data>                OK <data> : a message to the ESP32, and its reply
 //      RESET <cold>                0 the reset key, 1 off and on
 //      PAUSE, RESUME               Stop and start the Aquarius+
 //      RUN <frames>                Run that many frames, then pause
@@ -314,6 +315,22 @@ static void _Out(void) {
     _Reply("OK");
 }
 
+//
+//      A message to the ESP32, through its ports as a program sends one, and the reply. (Pause
+//      first, or a program may take it.)
+//
+static void _ESP32(void) {
+    int count = _Bytes(1,data,MAX_DATA);
+    if (count < 1) { _Error("arguments",0);return; }
+    while (AQPeekPort(0xF4) & 1) AQReadPort(0xF5);                                  // (Nothing left from before.)
+    AQWritePort(0xF4,0x80);
+    for (int i = 0;i < count;i++) AQWritePort(0xF5,data[i]);
+    count = 0;
+    while (count < MAX_DATA && (AQPeekPort(0xF4) & 1)) data[count++] = AQReadPort(0xF5);
+    _Reply("OK ");
+    _AddHex(data,count);
+}
+
 static void _Joystick(void) {
     uint32_t n,value;
     if (!_Number(1,&n) || !_Number(2,&value) || n > 1) { _Error("arguments",0);return; }
@@ -446,6 +463,7 @@ static void _Execute(void) {
     else if (strcmp(word,"PAGEWRITE") == 0) _PageWrite();
     else if (strcmp(word,"PORTS") == 0) _Ports();
     else if (strcmp(word,"OUT") == 0) _Out();
+    else if (strcmp(word,"ESP32") == 0) _ESP32();
     else if (strcmp(word,"RESET") == 0) _Reset();
     else if (strcmp(word,"PAUSE") == 0) { AQPause(true);AQDrawNextFrame();_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { AQPause(false);_Reply("OK"); }

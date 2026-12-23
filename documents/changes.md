@@ -4,6 +4,12 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 4 : the ESP32
+
+- Its messages : files, directories, the date and time, the version and the keyboard's mode. The ROMs are `esp:` files. `source/tests/esp32` checks 222 things, on the PC or the board.
+- The storage has open modes, dates and 8.3 names, and says more about what went wrong. On the PC, names match in any case, as on the SD card, and can't leave the storage directory : a full path on the PC is no longer allowed.
+- The boot ROM, `boot.bin` and `sysrom.bin` run, and BASIC's first screen shows.
+
 ### Phase 3 : the debugger and control.py
 
 - The debugger shows the banks, `SYSCTRL`, the line, `VCTRL` and the interrupts. **F3** makes its memory dump a page of 16K, and **F4** and **F6** change which.

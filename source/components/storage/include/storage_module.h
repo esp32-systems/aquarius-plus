@@ -28,6 +28,8 @@ APIX bool STGIsAvailable(void);                                                 
 typedef struct _fsobjectInfo {                                                      // Structure to return dictionary search object
     bool isDirectory;
     uint32_t size;
+    uint16_t date,time;                                                             // When it was changed, as FAT has it (hardware.md)
+    bool isHidden;                                                                  // Hidden, or a system file
     char name[FS_MAXFILENAMESIZE+1];
 } FSOBJECTINFO;
 
@@ -50,6 +52,24 @@ APIX int32_t FSSeek(int32_t handle,uint32_t position);
 APIX int32_t FSTell(int32_t handle);
 APIX int32_t FSClose(int32_t handle);
 
+//
+//      Added for the Aquarius+'s ESP32, which says more about what went wrong. FSOpen() is
+//      FSOpenMode() to read and write.
+//
+#define FSMODE_READ         (0x01)
+#define FSMODE_WRITE        (0x02)
+#define FSMODE_CREATE       (0x04)                                                  // Empty it, or make it if it isn't there.
+#define FSMODE_NEW          (0x08)                                                  // Make it : it must not be there.
+#define FSMODE_APPEND       (0x10)                                                  // Start at the end, making it if it isn't there.
+
+#define FS_SHORTNAMESIZE    (12)                                                    // 8.3
+
+APIX int32_t FSOpenMode(char *fileName,int mode);
+APIX int32_t FSSize(int32_t handle);
+APIX int32_t FSStatus(char *fileName,FSOBJECTINFO *fso);                            // (Not for the root directory)
+APIX int32_t FSRemove(char *fileName);                                              // A file, or an empty directory
+APIX int32_t FSGetShortName(char *fileName,char *shortName);                        // Its 8.3 name
+
 #define FSERR_BADNAME       (-1)                                                    // Bad file name.
 #define FSERR_SYSTEM        (-2)                                                    // System error.
 #define FSERR_EXIST         (-3)                                                    // File/Path/Directory bad
@@ -58,3 +78,6 @@ APIX int32_t FSClose(int32_t handle);
 #define FSERR_TYPE          (-6)                                                    // File handle on Directory func or vice versa.
 #define FSERR_EOF           (-7)                                                    // End of Read Directory/File
 #define FSERR_STORAGE       (-8)                                                    // No storage available.
+#define FSERR_FOUND         (-9)                                                    // It is there already.
+#define FSERR_DENIED        (-10)                                                   // Not allowed : a directory isn't empty, or a file is one.
+#define FSERR_TOOMANY       (-11)                                                   // Too many open

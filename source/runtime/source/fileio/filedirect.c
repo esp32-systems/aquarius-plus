@@ -10,6 +10,7 @@
 // *******************************************************************************************
 
 #include "runtime.h"
+#include <sys/stat.h>
 
 /**
  * @brief      Create a new file, deleting the old one if it exists.
@@ -53,11 +54,16 @@ int32_t FSDelete(char *fileName) {
  */
 int32_t FSRename(char *oldName,char *newName) {
     CHECKFSAVAILABLE();                                                             // Storage available ?
-    char old[520];
+    char old[600];
+    struct stat info,oldInfo;
     if (!FSProcessFileName(&oldName)) return FSERR_BADNAME;
     if (strlen(oldName) >= sizeof(old)) return FSERR_BADNAME;
     strcpy(old,oldName);                                                            // (The name is in a static buffer.)
-    if (!FSProcessFileName(&newName)) return FSERR_BADNAME;
+    if (stat(old,&oldInfo) != 0) return FSMapErrorCode();
+    char *existing = newName;                                                       // It must not be there, but it can be the
+    if (!FSProcessFileName(&existing)) return FSERR_BADNAME;                        // same file, to change its name's case.
+    if (stat(existing,&info) == 0 && info.st_ino != oldInfo.st_ino) return FSERR_FOUND;
+    if (!FSProcessNewName(&newName)) return FSERR_BADNAME;
     if (rename(old,newName) != 0) return FSMapErrorCode();
     return 0;
 }
@@ -95,3 +101,17 @@ int32_t FSDeleteDirectory(char *dirName) {
     return 0;
 }
 
+/**
+ * @brief      Delete a file, or an empty directory.
+ *
+ * @param      fileName  Its name
+ *
+ * @return     error code or 0 : unlike FSDelete(), it says if it couldn't.
+ */
+int32_t FSRemove(char *fileName) {
+    struct stat info;
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    if (stat(fileName,&info) != 0) return FSMapErrorCode();
+    int r = S_ISDIR(info.st_mode) ? rmdir(fileName) : unlink(fileName);
+    return (r == 0) ? 0 : FSMapErrorCode();
+}

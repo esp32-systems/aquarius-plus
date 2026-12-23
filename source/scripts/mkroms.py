@@ -17,6 +17,14 @@
 #
 import os,sys
 
+#
+#       The date and time of each, as FAT has them, on the real one.
+#
+DATES = {
+    "boot.bin":(0x5D2C,0x79ED),"default.chr":(0x5956,0x732E),"latin1b.chr":(0x5A98,0x6AA0),
+    "sysrom_s2.bin":(0x5956,0x732E),"sysrom.bin":(0x5CFE,0x4390),"ptplay.bin":(0x5958,0x72E2)
+}
+
 roms = sys.argv[2:]
 with open(sys.argv[1],"w") as f:
     f.write("//\n//      Made from the files in documents/reference by mkroms.py : do not edit.\n//\n")
@@ -29,5 +37,6 @@ with open(sys.argv[1],"w") as f:
         f.write("};\n\n")
     f.write("const AQROM aquariusROMs[] = {\n")
     for n,rom in enumerate(roms):
-        f.write("    {{ \"{0}\",rom{1},{2} }},\n".format(os.path.basename(rom),n,os.path.getsize(rom)))
-    f.write("    { NULL,NULL,0 }\n};\n")
+        name = os.path.basename(rom)
+        f.write("    {{ \"{0}\",rom{1},{2},0x{3:04x},0x{4:04x} }},\n".format(name,n,os.path.getsize(rom),*DATES.get(name,(0x21,0))))
+    f.write("    { NULL,NULL,0,0,0 }\n};\n")

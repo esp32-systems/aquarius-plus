@@ -92,3 +92,15 @@ int32_t FSDeleteDirectory(char *dirName) {
     return 0;
 }
 
+/**
+ * @brief      Delete a file, or an empty directory.
+ *
+ * @param      fileName  Its name
+ *
+ * @return     error code or 0 : unlike FSDelete(), it says if it couldn't.
+ */
+int32_t FSRemove(char *fileName) {
+    CHECKFSAVAILABLE();                                                             // Storage available ?
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    return FSMapErrorCode(f_unlink(fileName));
+}
