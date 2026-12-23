@@ -259,10 +259,10 @@ They come early because they are how everything after is tested.
 
 ### 8. Controllers and the mouse
 
-- [ ] Hand controllers from gamepads, or from the keyboard if chosen : the 8 directions the Aquarius software uses, and six buttons.
-- [ ] The gamepad component extended to sticks, triggers and shoulders, for `GETGAMECTRL`.
-- [ ] `GETMOUSE` : 0-319 by 0-199, buttons and wheel.
-- [ ] **Done when** JetPac or another game plays with a pad, and the `mouse.bas` demo works.
+- [x] Hand controllers from gamepads, or from the keyboard if chosen : the 8 directions the Aquarius software uses, and six buttons.
+- [x] The gamepad component extended to sticks, triggers and shoulders, for `GETGAMECTRL`.
+- [x] `GETMOUSE` : 0-319 by 0-199, buttons and wheel.
+- [x] **Done when** JetPac or another game plays with a pad, and the `mouse.bas` demo works.
 
 ### 9. The menu
 
@@ -332,6 +332,7 @@ Run what is on the Aquarius+'s SD card, with screenshots, on the PC, then a sele
 - [ ] Original cartridge (`.rom`) : Asterion
 - [ ] Original cartridge (`.rom`) : Turmoil 2022
 - [ ] Original cartridge (`.rom`) : Arabic
+- [ ] The 64K cartridge ROMs : all four pages (16 to 19) are right, and each one there is starts and runs.
 - [ ] Aquarius DevStudio
 - [ ] CP/M, with Turbo Pascal and Zork
 - [ ] On the board : a selection of these

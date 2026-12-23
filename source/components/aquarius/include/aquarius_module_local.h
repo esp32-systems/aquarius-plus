@@ -37,3 +37,5 @@ bool AQSoundIsBusy(void);
 void AQCountCycles(int cycles);
 void AQKeyboardInitialise(void);
 void AQKeyboardUpdate(void);
+void AQInputUpdate(void);
+bool AQControllerKey(uint8_t code,bool isDown);                                      // true if it was the controller's

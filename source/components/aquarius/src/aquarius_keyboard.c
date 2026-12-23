@@ -191,6 +191,7 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     #endif
     if (isDown && code == KEY_ESC && (modifiers & MOD_CTRL)) { AQReset(false);return; } // The reset key
 
+    if (AQControllerKey(code,isDown)) return;                                       // It is the hand controller's.
     uint8_t key = code;                                                             // Either SHIFT, CTRL, ALT or GUI
     bool down = isDown;
     if (code >= KEY_LEFTCTRL && code <= KEY_RIGHTMETA) {
@@ -201,6 +202,12 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
         if (matrixKeys[i] == key) {
             if (down) matrix[i >> 3] &= ~(1 << (i & 7)); else matrix[i >> 3] |= 1 << (i & 7);
         }
+    }
+
+    if (code == KEY_ESC) {                                                          // Escape is CTRL-C here too.
+        bool ctrl = isDown || (modifiers & MOD_CTRL);
+        if (isDown) matrix[4] &= ~0x10; else matrix[4] |= 0x10;
+        if (ctrl) matrix[7] &= ~0x20; else matrix[7] |= 0x20;
     }
 
     repeatKey = 0;                                                                  // Any change stops the repeat.

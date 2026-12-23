@@ -47,6 +47,9 @@
 //      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
+//      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
+//                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
+//      KEYSJOY <0 or 1>            The keyboard is the first hand controller
 //      TYPE [data]                 OK <n> : type these characters ; n are waiting to be
 //      SCREEN                      OK <columns> <rows> <data> : the text screen's characters
 //      STATS                       OK <us> <T-states> <us busy> <frames> <drawn> <free memory>
@@ -70,6 +73,7 @@
 #include "display_module.h"
 
 #define VERSION         (1)
+#define MAX_REPORT      (512)                                                       // and a USB report
 #define MAX_DATA        (4096)                                                      // Bytes a command or reply carries
 #define LINE_SIZE       (DSP_WIDTH * 9 + 64)                                        // (A LINE, with every pixel different)
 #define TIMEOUT_MS      (10000)                                                     // Silence : the log comes back.
@@ -354,6 +358,23 @@ static void _Joystick(void) {
     _Reply("OK");
 }
 
+static void _Report(void) {                                                         // As if from a device plugged in
+    static uint8_t report[MAX_REPORT];
+    uint32_t id;
+    int count = (argumentCount > 3) ? _Bytes(3,report,MAX_REPORT) : 0;
+    if (argumentCount < 3 || !_Number(2,&id) || count < 0) { _Error("arguments",0);return; }
+    USBREPORT r = { .type = arguments[1][0],.device = 99,.vid = id >> 16,.pid = id,.data = report,.length = count };
+    USBPretend(&r);
+    _Reply("OK");
+}
+
+static void _KeyboardController(void) {
+    uint32_t on;
+    if (!_Number(1,&on)) { _Error("arguments",0);return; }
+    AQSetKeyboardController(on != 0);
+    _Reply("OK");
+}
+
 static void _Keys(void) {
     uint32_t modifiers;
     int count = (argumentCount > 2) ? _Bytes(2,data,6) : 0;
@@ -516,6 +537,8 @@ static void _Execute(void) {
     else if (strcmp(word,"RUN") == 0) _Run();
     else if (strcmp(word,"SPEED") == 0) _Speed();
     else if (strcmp(word,"JOY") == 0) _Joystick();
+    else if (strcmp(word,"REPORT") == 0) _Report();
+    else if (strcmp(word,"KEYSJOY") == 0) _KeyboardController();
     else if (strcmp(word,"KEYS") == 0) _Keys();
     else if (strcmp(word,"TEST") == 0) _Test();
     else if (strcmp(word,"TYPE") == 0) _Type();

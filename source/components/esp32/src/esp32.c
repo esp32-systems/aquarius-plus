@@ -153,8 +153,13 @@ static void _Execute(void) {
             _DateTime(message[1]);break;
         case KEYMODE:
             AQKeyboardSetMode(message[1]);ESPReply(0);break;
-        case GETMOUSE: case GETGAMECTRL:
-            ESPReply(ESPERR_NOTFOUND);break;
+        case GETMOUSE: case GETGAMECTRL: {
+            uint8_t data[8];
+            bool ok = (message[0] == GETMOUSE) ? AQGetMouse(data) : AQGetGamepad(message[1],data);
+            ESPReply(ok ? 0 : ESPERR_NOTFOUND);
+            for (int i = 0;i < (message[0] == GETMOUSE ? 5 : 8) && ok;i++) ESPReply(data[i]);
+            break;
+        }
         case GETMIDIDATA:                                                           // There is never any.
             ESPReply(0);ESPReplyWord(0);break;
         case OPEN:

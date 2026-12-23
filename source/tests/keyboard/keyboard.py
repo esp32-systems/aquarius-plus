@@ -62,6 +62,8 @@ def Matrix():
     for key,b in (("rshift",4),("rctrl",5),("altgr",6)):
         Hold(key)
         Check("key " + key,Rows()[7],0xFF ^ (1 << b))
+    Hold("esc")                                                                 # As CTRL-C
+    Check("Escape",Rows(),[0xFF,0xFF,0xFF,0xFF,0xEF,0xFF,0xFF,0xDF])
     Hold("shift","a","=")
     Check("three keys",Rows(),[0xFE,0xFF,0xFF,0xFF,0xFF,0xFF,0xDF,0xEF])
     Check("all rows at once",In(0x00FF)[0],0xCE)

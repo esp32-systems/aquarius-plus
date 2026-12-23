@@ -79,6 +79,15 @@ const AQSTATISTICS *AQGetStatistics(void);
 
 void AQKeyboardSetMode(int mode);
 int AQKeyboardGetMode(void);
+
+#define AQ_MOUSE_DIVISOR    (4)                                                     // To start with
+bool AQGetMouse(uint8_t data[5]);                                                   // For GETMOUSE, false if there isn't one
+bool AQGetGamepad(int n,uint8_t data[8]);                                           // For GETGAMECTRL, false if there can't be
+void AQSetMouseDivisor(int divisor);
+int AQGetMouseDivisor(void);
+void AQSetKeyboardController(bool on);                                              // Cursor keys and those above are the
+bool AQGetKeyboardController(void);                                                 // first hand controller.
+
 bool AQType(const uint8_t *text,int length);                                        // false : there is no room
 int AQTypingLeft(void);
 void AQStopTyping(void);

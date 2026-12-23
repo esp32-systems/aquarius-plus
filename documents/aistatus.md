@@ -12,18 +12,20 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 7 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound.
+- Phases 1 to 8 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse.
 - **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
 - Tiles, bitmaps, sprites and priority match a model of the video, pixel by pixel. Demos and games look right (Gauntlet, JetPac, Tetris, AQcadia).
 - **A line is drawn on core 1, and a write to the video, character or text RAM waits for the lines before it** : so changes in the middle of the picture are exact. Lines are made 320 wide unless there is 80 column text.
 - `source/tests/video/speed.py` measures the worst pictures on the board : the Z80 always keeps up, but some were drawn at 40 frames a second. The worst are now 54.
 - Sound : the AYs match a simple model exactly, frequencies are right to 0.1%, and a sampled voice played by the board matches its file. It takes 6% of core 1. **Nobody has listened to it yet.**
-- Phase 8, controllers and the mouse, is next.
+- Gamepads work the hand controllers, and give programs their sticks, triggers and buttons. JetPac was played with one. `source/tests/input` pretends that pads and a mouse are plugged in.
+- Phase 9, the menu, is next.
 
 ## Not the emulator's fault
 
 - plusBASIC v0.71p's `GET SCREEN` and `PUT SCREEN` crash : they call the graphics ROM (page 63), but the code is in the auxiliary one. The Horoscope demo uses them.
 - Some of the old demos don't suit it : Gauntlet's `FILL SCREEN` goes to row 24 (it allows 23), and Bitmaps does `CLS` with the text off.
+- The mouse demo's pointer doesn't show, as its `SCREEN` leaves sprites off now.
 - ISS-Map needs the network.
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
@@ -63,4 +65,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 8.
+All of `plan.md` from phase 9.

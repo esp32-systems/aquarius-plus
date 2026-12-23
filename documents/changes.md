@@ -4,6 +4,12 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 8 : controllers and the mouse
+
+- Gamepads work the two hand controllers : the stick or D-pad is the disc, and A, B, X, Y and the shoulders are K1 to K6. The keyboard can be the first one (the menu will choose it).
+- Programs can read a gamepad's sticks, triggers and buttons, and the mouse. On the PC the mouse follows the pointer.
+- Escape is Ctrl and C in the key matrix, as on the real one.
+
 ### Phase 7 : sound
 
 - The two AYs, the DAC and the beeper are tested (`source/tests/sound`), and what the board's codec is given.

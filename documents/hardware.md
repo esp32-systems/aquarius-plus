@@ -149,6 +149,8 @@ Each is 8 bits, 0 for pressed : bit 0 down, 1 right, 2 up, 3 left, and 4 for a d
 | 6 | `3` E S Z Space A Menu Tab |
 | 7 (A15) | `2` W `1` Q Shift Ctrl Alt Gui |
 
+Escape is Ctrl and C together.
+
 The keyboard buffer is separate : 15 characters, from the ESP32. If its mode has repeat on, a key repeats after 480ms, every 48ms. (The wiki says 250ms and 30 a second, but the ESP32's source has these.)
 
 ## The ESP32
