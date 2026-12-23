@@ -18,6 +18,8 @@
 
 #define SEEN_US         (16000)                                                     // Faster than real, a frame is only
                                                                                     // drawn this often.
+#define FRAME_USE_US    (15700)                                                     // Of its 16683, what unlimited turbo can use
+
 static int speed = 1;                                                               // Times real speed, 0 for flat out
 static bool paused = false;
 static uint32_t framesLeft = 0;                                                     // Paused, but run these first.
@@ -34,6 +36,7 @@ static void _StartAgain(void) {
 
 void AQSetSpeed(int times) {
     speed = (times < 0) ? 0 : (times > AQ_MAX_SPEED) ? AQ_MAX_SPEED : times;
+    if (speed != 1) AQResetUnlimited();
     _StartAgain();
 }
 
@@ -99,7 +102,9 @@ bool KEEPINRAM(AQUpdate)(void) {
     AQRunFrame(draw);
     framesSince++;
     statistics.frames++;
-    statistics.busy += COMClockMicroseconds() - now;
+    int taken = COMClockMicroseconds() - now;
+    statistics.busy += taken;
+    if (speed == 1) AQAdjustUnlimited(taken,FRAME_USE_US);
     if (framesLeft != 0) framesLeft--;
     return true;
 }

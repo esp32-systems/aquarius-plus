@@ -304,10 +304,10 @@ The parts :
 
 ### 11. Speed on the board
 
-- [ ] Measured with `bench` and `cores` in BASIC, a tile game, a sprite game and unlimited turbo.
+- [x] Measured with `bench` and `cores` in BASIC, a tile game, a sprite game and unlimited turbo.
 - [ ] Code and tables in internal RAM.
 - [ ] Unchanged lines not redrawn.
-- [ ] Frames skipped to keep up, and unlimited turbo adjusting itself.
+- [x] Frames skipped to keep up, and unlimited turbo adjusting itself.
 - [ ] The working pages of RAM, if the measurements show it is needed.
 - [ ] **Done when** normal speed and 7.16MHz turbo hold 59.94 frames a second with the graphics demos, and unlimited turbo's measured speed is in `limits.md`.
 

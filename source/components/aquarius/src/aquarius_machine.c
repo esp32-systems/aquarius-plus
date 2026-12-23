@@ -57,6 +57,8 @@ static uint8_t *readBlocks[64],*writeBlocks[64];
 
 static uint8_t banks[4];                                                            // $F0-$F3
 static uint8_t systemControl;                                                       // $FB
+static int unlimited = AQ_UNLIMITED * SPEED_PARTS;                                  // Unlimited turbo now, in 64ths of 3.58MHz
+static int unlimitedCycles = 0;                                                     // Parts of a T-state left over
 static bool alwaysTurbo = false;                                                    // The menu's : never slower than 7.16MHz
 static bool warmStart;
 static bool cassetteOut,printerOut,cpmBit;                                          // $FC, $FE, $FD : what was written
@@ -476,8 +478,27 @@ uint32_t AQGetFrameCount(void) { return frameCount; }
 
 int AQGetSpeed(void) {
     if (!(systemControl & CTL_TURBO)) return alwaysTurbo ? 2 : 1;
-    return (systemControl & CTL_UNLIMITED) ? 8 : 2;
+    return (systemControl & CTL_UNLIMITED) ? AQ_UNLIMITED : 2;
 }
+
+/**
+ * @brief      Unlimited turbo is 28.6MHz, or as much of it as there is time for : so that there are
+ *             still 60 frames a second. Call this after each frame at real speed.
+ *
+ * @param[in]  taken      How long the frame took, in us
+ * @param[in]  available  How long it can take
+ */
+void KEEPINRAM(AQAdjustUnlimited)(int taken,int available) {
+    if (AQGetSpeed() != AQ_UNLIMITED || taken <= 0) return;
+    int fits = unlimited * available / taken;
+    if (fits > unlimited) fits = unlimited + (fits - unlimited + 7) / 8;            // Slower at once, faster by degrees
+    unlimited = (fits < 2 * SPEED_PARTS) ? 2 * SPEED_PARTS : (fits > AQ_UNLIMITED * SPEED_PARTS) ? AQ_UNLIMITED * SPEED_PARTS : fits;
+}
+
+/**
+ * @brief      Unlimited turbo at its most, whatever the time (if it isn't at real speed).
+ */
+void AQResetUnlimited(void) { unlimited = AQ_UNLIMITED * SPEED_PARTS; }
 
 // *******************************************************************************************
 //
@@ -515,7 +536,12 @@ void KEEPINRAM(AQRunFrame)(bool draw) {
             partCycles += (line == AQV_LINES - 1 ? 455 : 910) * 8 / parts;         // (In 32nds : the last is half a line.)
             int time = partCycles / 32;                                            // At 3.58MHz
             partCycles -= time * 32;
-            int cycles = time * AQGetSpeed();                                       // At the speed it is now
+            int speed = AQGetSpeed();                                               // At the speed it is now
+            int cycles = time * speed;
+            if (speed == AQ_UNLIMITED) {
+                unlimitedCycles += time * unlimited;
+                cycles = unlimitedCycles / SPEED_PARTS;unlimitedCycles %= SPEED_PARTS;
+            }
             _RunZ80(cycles);
             AQCountCycles(cycles);
             AQSoundAdvance(time);

@@ -42,7 +42,7 @@
 //                                  that is chosen (without it, it is always shown)
 //      PAUSE, RESUME               Stop and start the Aquarius+
 //      RUN <frames>                Run that many frames, then pause
-//      SPEED [n]                   OK <n> : times real speed, 0 flat out
+//      SPEED [n] [turbo]           OK <n> : times real speed, 0 flat out. <turbo> 1 for 7.16MHz at least
 //      JOY <n> <value>             What is on hand controller 0 or 1 (0 bits pressed), until it is
 //                                  FF
 //      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
@@ -428,10 +428,11 @@ static void _Screen(void) {
 }
 
 static void _Speed(void) {
-    uint32_t n;
+    uint32_t n,turbo = AQGetTurbo();
     if (argumentCount > 1) {
-        if (!_Number(1,&n) || n > AQ_MAX_SPEED) { _Error("arguments",0);return; }
+        if (!_Number(1,&n) || n > AQ_MAX_SPEED || (argumentCount > 2 && !_Number(2,&turbo))) { _Error("arguments",0);return; }
         AQSetSpeed(n);
+        AQSetTurbo(turbo != 0);
     }
     _Reply("OK");_AddText(" %X",AQGetRunSpeed());
 }

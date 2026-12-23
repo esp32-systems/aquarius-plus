@@ -200,3 +200,9 @@ A message starts with `$80` written to `$F4`, then a command and its arguments t
 - **OPENDIREXT's flags** : `$01` always show directories, `$02` hidden files, `$04` `..`, `$08` 8.3 names.
 - Attribute bit 0 is a directory.
 - 10 files and 10 directories can be open.
+
+OPEN also takes an address, and the flags are ignored but for HTTP's. 10 of each can be open, and STAT, SEEK, TELL, LSEEK and READLINE fail (-6).
+
+- **`http://` and `https://`** : reading only, with flags 0. 404 is -1, anything else but 200 is -6, redirections included. A read can give 0 bytes at the end. The certificate is checked.
+- **`tcp://host:port`** : IPv4. A name that can't be read is -3, and a host that isn't there -1. A read never waits : it gives what has come, perhaps nothing, and -4 once the other end has closed.
+- **A difference** : if nobody is listening, the real one opens and then fails when it is read. This one fails at OPEN, with -6.
