@@ -38,7 +38,7 @@ void AQWriteMemory(uint16_t address,uint8_t data);
 uint8_t AQReadPage(int page,uint16_t offset);                                       // A page's memory (0-63), with no overlay
 void AQWritePage(int page,uint16_t offset,uint8_t data);
 uint8_t AQPeekPort(int port);                                                       // A port, with no side effects
-uint8_t AQReadPort(int port);                                                       // As the Z80 does
+uint8_t AQReadPort(int port);                                                       // As the Z80 does : 16 bits, for the keys
 void AQWritePort(int port,uint8_t data);
 int AQGetBank(int bank);                                                            // $F0-$F3
 void AQSetCartridge(const uint8_t *data,int size);                                  // 8K, 16K or more ; NULL for none
@@ -79,6 +79,10 @@ const AQSTATISTICS *AQGetStatistics(void);
 
 void AQKeyboardSetMode(int mode);
 int AQKeyboardGetMode(void);
+bool AQType(const uint8_t *text,int length);                                        // false : there is no room
+int AQTypingLeft(void);
+void AQStopTyping(void);
+bool AQKeyBufferAdd(uint8_t c);                                                     // false : it is full
 
 //
 //      Sound (aquarius_sound.c), and the hand controllers, which are on its ports

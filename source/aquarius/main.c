@@ -17,6 +17,8 @@
 //          -speed <n>          Run at n times the speed, 1-16 ; 0 is flat out
 //          -frames <n>         Run for n frames, then close
 //          -screenshot <file>  Save the display (a PPM file on the PC) when it closes
+//          -type <text>        Type text, once something wants keys (\n is RETURN)
+//          -run <file>         Type RETURN, to leave the first screen, then RUN "<file>"
 //          -test <file>        Run a test program (a file on the PC) instead of the ROMs, with
 //                              ports $D0 (print) and $D1 (exit)
 //
@@ -35,6 +37,17 @@ static const char *testFile = NULL;
 static const char *pictureFile = NULL;                                              // -screenshot
 
 /**
+ * @brief      Type some text, for -type and -run. \n in it is RETURN.
+ */
+static void _Type(const char *text) {
+    for (;*text != '\0';text++) {
+        uint8_t c = *text;
+        if ((text[0] == '\\' && text[1] == 'n')) { c = '\r';text++; }
+        AQType(&c,1);
+    }
+}
+
+/**
  * @brief      Read the command line (the runtime's ; the board has none).
  */
 static void _Options(void) {
@@ -44,6 +57,8 @@ static void _Options(void) {
         if (strcmp(option,"-speed") == 0) AQSetSpeed(atoi(value));
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);
         if (strcmp(option,"-screenshot") == 0) pictureFile = value;
+        if (strcmp(option,"-type") == 0) _Type(value);
+        if (strcmp(option,"-run") == 0) { _Type("\\nRUN \"");_Type(value);_Type("\"\\n"); }
         if (strcmp(option,"-test") == 0) testFile = value;
     }
 }

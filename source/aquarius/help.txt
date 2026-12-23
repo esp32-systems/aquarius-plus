@@ -1,6 +1,8 @@
   -speed <n>       run at n times the speed (1-16) ; 0 is flat out
   -frames <n>      run for n frames, then close
   -screenshot <file>   save the display, as a PPM file on the PC, when it closes
+  -type <text>     type text, as programs want keys ; \n is RETURN (the first screen wants one)
+  -run <file>      type RETURN, then RUN "<file>"
   -test <file>     run a test program, a file on the PC, instead of the ROMs : port $D0
                    prints a character, and $D1 ends with that exit code
 

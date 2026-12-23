@@ -229,15 +229,15 @@ They come early because they are how everything after is tested.
 
 ### 5. Text and the keyboard : BASIC starts
 
-- [ ] 40 column text, both pages, and the border.
-- [ ] 80 column text.
-- [ ] The palette.
-- [ ] The key matrix (8 x 8, by position).
-- [ ] The keyboard buffer (by character, with auto repeat). It is separate from the matrix, and programs use either.
-- [ ] The command line's `-type` and `-run`.
-- [ ] `control.py`'s `type`, and `screen` (as text, 40 or 80 columns).
-- [ ] **Done when** plusBASIC starts, a typed program runs, and `DIR`, `LOAD`, `SAVE` and `CD` work, on the PC,
-- [ ] and on the board. This is the first real milestone.
+- [x] 40 column text, both pages, and the border.
+- [x] 80 column text.
+- [x] The palette.
+- [x] The key matrix (8 x 8, by position).
+- [x] The keyboard buffer (by character, with auto repeat). It is separate from the matrix, and programs use either.
+- [x] The command line's `-type` and `-run`.
+- [x] `control.py`'s `type`, and `screen` (as text, 40 or 80 columns).
+- [x] **Done when** plusBASIC starts, a typed program runs, and `DIR`, `LOAD`, `SAVE` and `CD` work, on the PC,
+- [x] and on the board. This is the first real milestone.
 
 ### 6. Graphics
 

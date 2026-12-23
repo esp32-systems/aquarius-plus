@@ -35,6 +35,7 @@
 //      PAGEREAD <page> <offset> <n>      The same, from a page (0-3F), whatever the banks are
 //      PAGEWRITE <page> <offset> <data>
 //      PORTS                       OK <data> : what $E0-$FF read, with no side effects
+//      IN <port> [n]               OK <data> : read a port, n times, as the Z80 does (16 bits)
 //      OUT <port> <value>          Write a port
 //      ESP32 <data>                OK <data> : a message to the ESP32, and its reply
 //      RESET <cold>                0 the reset key, 1 off and on
@@ -46,6 +47,8 @@
 //      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
+//      TYPE [data]                 OK <n> : type these characters ; n are waiting to be
+//      SCREEN                      OK <columns> <rows> <data> : the text screen's characters
 //      STATS                       OK <us> <T-states> <us busy> <frames> <drawn> <free memory>
 //      TASKS                       OK <name>:<core>:<us>, ... since the last TASKS (the board)
 //      LINE <y>                    OK <count><colour>... : a line of the display (720), count 3
@@ -57,6 +60,7 @@
 #include "control_module.h"
 #include "aquarius_module.h"
 #include "keyboard_module.h"
+#include "aqvideo_module.h"
 #include "z80_module.h"
 #include "storage_module.h"
 #include "display_module.h"
@@ -331,6 +335,14 @@ static void _ESP32(void) {
     _AddHex(data,count);
 }
 
+static void _In(void) {
+    uint32_t port,count = 1;
+    if (!_Number(1,&port) || (argumentCount > 2 && !_Number(2,&count)) || count > MAX_DATA) { _Error("arguments",0);return; }
+    for (uint32_t i = 0;i < count;i++) data[i] = AQReadPort(port);
+    _Reply("OK ");
+    _AddHex(data,count);
+}
+
 static void _Joystick(void) {
     uint32_t n,value;
     if (!_Number(1,&n) || !_Number(2,&value) || n > 1) { _Error("arguments",0);return; }
@@ -344,6 +356,21 @@ static void _Keys(void) {
     if (!_Number(1,&modifiers) || count < 0) { _Error("arguments",0);return; }
     KBDHoldKeys(modifiers,data,count);
     _Reply("OK");
+}
+
+static void _Type(void) {
+    int count = (argumentCount > 1) ? _Bytes(1,data,MAX_DATA) : 0;
+    if (count < 0) { _Error("arguments",0);return; }
+    if (count > 0 && !AQType(data,count)) { _Error("no room",0);return; }
+    _Reply("OK");_AddText(" %X",AQTypingLeft());
+}
+
+static void _Screen(void) {
+    static uint8_t text[2048],colours[2048];
+    int columns,rows;
+    AQVGetText(text,colours,&columns,&rows);
+    _Reply("OK");_AddText(" %X",columns);_AddText(" %X ",rows);
+    _AddHex(text,columns * rows);
 }
 
 static void _Speed(void) {
@@ -464,6 +491,7 @@ static void _Execute(void) {
     else if (strcmp(word,"PORTS") == 0) _Ports();
     else if (strcmp(word,"OUT") == 0) _Out();
     else if (strcmp(word,"ESP32") == 0) _ESP32();
+    else if (strcmp(word,"IN") == 0) _In();
     else if (strcmp(word,"RESET") == 0) _Reset();
     else if (strcmp(word,"PAUSE") == 0) { AQPause(true);AQDrawNextFrame();_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { AQPause(false);_Reply("OK"); }
@@ -472,6 +500,8 @@ static void _Execute(void) {
     else if (strcmp(word,"JOY") == 0) _Joystick();
     else if (strcmp(word,"KEYS") == 0) _Keys();
     else if (strcmp(word,"TEST") == 0) _Test();
+    else if (strcmp(word,"TYPE") == 0) _Type();
+    else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"STATS") == 0) _Statistics();
     else if (strcmp(word,"TASKS") == 0) _Tasks();
     else if (strcmp(word,"LINE") == 0) _Line();

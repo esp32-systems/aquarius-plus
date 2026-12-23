@@ -256,6 +256,55 @@ def PressKeys(link,text,seconds):                                               
     time.sleep(seconds)
     link.Command("KEYS","0")
 
+#
+#       Typing : text, with \\n for RETURN and {name} for the keys here, as the buffer has them.
+#
+TYPED = { "return":0x0D,"esc":0x03,"backspace":0x08,"tab":0x09,"delete":0x7F,"insert":0x9D,"home":0x9B,"end":0x9A,
+          "pageup":0x8A,"pagedown":0x8B,"up":0x8F,"down":0x9F,"left":0x9E,"right":0x8E }
+TYPED.update({ "f{0}".format(i + 1):(0x80 if i < 8 else 0x88) + i for i in range(12) })
+TYPED.update({ "ctrl-" + chr(97 + i):i + 1 for i in range(26) })
+
+def TypeBytes(text):
+    out = bytearray()
+    for part in re.split(r"(\{[a-z0-9-]+\})",text.replace("\\n","\r").replace("\n","\r")):
+        if part.startswith("{") and part.endswith("}") and part[1:-1] in TYPED:
+            out.append(TYPED[part[1:-1]])
+        else:
+            out += part.encode("latin-1","replace")
+    return bytes(out)
+
+def Type(link,text,timeout):
+    data = TypeBytes(text)
+    for start in range(0,len(data),1000):
+        link.Command("TYPE",Hex(data[start:start+1000]))
+        end = time.time() + timeout
+        while int(link.Command("TYPE"),16) != 0:
+            if time.time() > end:
+                raise ControlError("Nothing is taking what is typed")
+            time.sleep(0.03)
+
+def ScreenText(link):
+    columns,rows,data = link.Command("SCREEN").split()
+    columns,data = int(columns,16),bytes.fromhex(data)
+    return ["".join(chr(c) if 32 <= c < 127 else "." for c in data[i:i+columns]).rstrip() for i in range(0,len(data),columns)]
+
+#
+#       Wait for some text on the screen, or (None) for nothing on it to change for a time.
+#
+def WaitScreen(link,text,timeout,still = 0.5):
+    end = time.time() + timeout
+    last,since = None,time.time()
+    while time.time() < end:
+        now = ScreenText(link)
+        if text is not None and any(text in line for line in now):
+            return
+        if now != last:
+            last,since = now,time.time()
+        elif text is None and time.time() - since > still:
+            return
+        time.sleep(0.05)
+    raise ControlError("The screen did not have {0}".format(text) if text is not None else "The screen did not stop changing")
+
 def WaitFrames(link,timeout):                                                   # Until RUN's frames are done
     end = time.time() + timeout
     while int(link.Command("STATUS").split()[1],16) != 0:
@@ -418,6 +467,11 @@ def Main():
                                 left right k1 k2 k3 k4 k5 k6, or none to let go
   key <keys> ...                press keys, one after another. Those joined with + go
                                 together (ctrl+shift+a) ; scroll is the debugger's
+  type <text>                   type text, as the machine takes it : \\n or {return}, {esc}
+                                {backspace} {tab} {delete} {insert} {home} {end} {up} {down}
+                                {left} {right} {pageup} {pagedown} {f1}-{f12} {ctrl-a}-{ctrl-z}
+                                are keys. -w waits until the screen stops changing.
+  screen                        show the text screen
   load <local> [address] [go]   put a file from the PC in memory (-p : in a page ; default
                                 address 0), and start it there
 
@@ -431,6 +485,7 @@ numbers are hex ($ or 0x may go before them, # for decimal).""")
     parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
     parser.add_argument("-r","--runtime",action = "store_true",help = "the PC version, at " + RUNTIME_PORT)
     parser.add_argument("-p","--page",help = "peek, poke and load : the page (0-3F), whatever the banks are")
+    parser.add_argument("-w","--wait",action = "store_true",help = "type : wait for the screen to stop changing")
     parser.add_argument("-t","--timeout",type = float,default = 60,help = "seconds to wait for run")
     parser.add_argument("-v","--verbose",action = "store_true",help = "show the commands sent")
     parser.add_argument("command",nargs = argparse.REMAINDER)
@@ -535,6 +590,14 @@ def Run(link,words,args):
         for keys in words:
             PressKeys(link,keys,0.08)
             time.sleep(0.04)
+    elif command == "type":
+        Need(words,1,999,"type <text>")
+        Type(link," ".join(words),args.timeout)
+        if args.wait:
+            WaitScreen(link,None,args.timeout)
+    elif command == "screen":
+        Need(words,0,0,"screen")
+        print("\n".join(ScreenText(link)).rstrip())
     elif command == "load":
         go = len(words) > 1 and words[-1] == "go"
         if go:

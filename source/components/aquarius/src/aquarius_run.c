@@ -71,6 +71,7 @@ const AQSTATISTICS *AQGetStatistics(void) { return &statistics; }
  */
 bool KEEPINRAM(AQUpdate)(void) {
     static uint64_t lastDrawn = 0;
+    AQKeyboardUpdate();
     if (paused && framesLeft == 0) return false;
     const uint64_t frameTime = AQ_FRAME_NUMERATOR / AQ_FRAME_DIVISOR;
     uint64_t now = COMClockMicroseconds();

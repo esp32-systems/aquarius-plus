@@ -35,3 +35,5 @@ void AQSoundAdvance(int cycles);                                                
 bool AQSoundIsBusy(void);
 
 void AQCountCycles(int cycles);
+void AQKeyboardInitialise(void);
+void AQKeyboardUpdate(void);

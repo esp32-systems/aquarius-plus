@@ -12,9 +12,10 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 4 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files.
-- It starts, as far as BASIC's first screen, on the PC and the board. The keyboard isn't connected yet : that is phase 5, and next.
-- The two AYs and the DAC are written, but not tested until phase 7. The video's drawing is written ; 40 column text has been seen to work, and the rest is tested in phases 5 and 6.
+- Phases 1 to 5 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard.
+- **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
+- Phase 6, graphics, is next.
+- The two AYs and the DAC are written, but not tested until phase 7. The graphics are written, but not tested until phase 6.
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
 
@@ -28,6 +29,7 @@ python3 source/scripts/control.py -h          control it, on the board (or -r, t
 make -C source/tests/machine                 the machine's test, on the PC
 python3 source/scripts/control.py test source/tests/machine/build/machine.bin      the same, on the board
 python3 source/tests/esp32/esp32.py           the ESP32's test, on the board (or -r, as above)
+python3 source/tests/video/video.py           the same for the video, and keyboard/keyboard.py and basic/basic.py
 python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
 ```
 
@@ -42,6 +44,7 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 - **Only the owner's own code is copied**, from the projects in `/aux/claude`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plan.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
 - Go from one phase to the next without stopping.
 - **Tick each part of `plan.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
+- **On the board the Z80 has core 0**, with only what must be there (the machine, and short things between frames). Video, sound, USB and any new task go on core 1.
 - Commit at sensible points, to the local repository. Commit messages : `Part : what changed`, then why.
 - Source files start with the boxed header (Name, Purpose, Date, Author). The style is the C65's : comments aligned in a column, `/** @brief */` on functions. New code is commented.
 - Documents are in short plain sentences, with " : " before an explanation. If something the user can see changes, change its document.
@@ -50,4 +53,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 5.
+All of `plan.md` from phase 6.

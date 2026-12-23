@@ -4,6 +4,13 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 5 : text and the keyboard
+
+- plusBASIC works, with files, on the PC and the board.
+- 40 and 80 column text, and the palette, match a separate model of the video, pixel by pixel (`source/tests/video`).
+- The key matrix and the keyboard buffer (`source/tests/keyboard`). **Ctrl-Escape** resets.
+- `-type` and `-run`, and `control.py`'s `type` and `screen`.
+
 ### Phase 4 : the ESP32
 
 - Its messages : files, directories, the date and time, the version and the keyboard's mode. The ROMs are `esp:` files. `source/tests/esp32` checks 222 things, on the PC or the board.

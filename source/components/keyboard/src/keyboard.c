@@ -38,6 +38,8 @@ static bool keyDown[128];                                                       
 static uint8_t modifiers;                                                           // Modifier byte of the last report.
 
 static uint8_t repeatKey;                                                           // USB code of the key repeating, 0 if none.
+static KBDKEYHANDLER keyHandler = NULL;                                             // KBDSetKeyHandler()
+
 static uint32_t repeatTime;                                                         // When it next repeats.
 
 /**
@@ -109,6 +111,11 @@ static void _KBDProcessReport(USBREPORT *r) {
         }
     }
     if (!usbDown[repeatKey]) repeatKey = 0;                                         // Released, stop repeating.
+    for (int pass = 0;pass < 2 && keyHandler != NULL;pass++) {                      // Modifiers first, so they are right for
+        for (int code = pass ? 0 : KEY_LEFTCTRL;code < (pass ? KEY_LEFTCTRL : 256);code++) {    // the others.
+            if (usbDown[code] != wasDown[code]) keyHandler(code,modifiers,usbDown[code]);
+        }
+    }
 }
 
 /**
@@ -196,6 +203,8 @@ bool KBDIsKeyDown(uint8_t key) {
 bool KBDIsUSBKeyDown(uint8_t usbCode) {
     return usbDown[usbCode];
 }
+
+void KBDSetKeyHandler(KBDKEYHANDLER handler) { keyHandler = handler; }
 
 /**
  * @brief      Hold keys, as if a keyboard had said so. They stay until this is called again, or

@@ -294,7 +294,7 @@ uint8_t AQPeekPort(int port) {
     return _In(port);
 }
 
-uint8_t AQReadPort(int port) { return _In(port & 0xFF); }
+uint8_t AQReadPort(int port) { return _In(port); }
 void AQWritePort(int port,uint8_t data) { _Out(port & 0xFF,data); }
 int AQGetBank(int bank) { return banks[bank & 3]; }
 
@@ -346,6 +346,7 @@ bool AQInitialise(const AQROM *roms) {
     if (ram == NULL) { LOG("No memory for the RAM");return false; }
     memset(nothing,0xFF,sizeof(nothing));
     AQVInitialise();
+    AQKeyboardInitialise();
     if (!ESPInitialise(roms)) { LOG("No memory for the ESP32");return false; }
     #ifdef CPU_DEBUGGER
     DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);
