@@ -1,0 +1,32 @@
+# Status, for an AI picking this up
+
+Started 23rd December 2026, so that another model (or person) can carry on. It stands alone : read this first, then `plan.md`, then the document for the part you are working on.
+
+Keep it up to date : at the end of each phase, and when you finish a piece of work, change "Where it is now" and "What is left". What has changed goes in `changes.md`.
+
+## What it is
+
+An emulator of the Aquarius+ (https://github.com/fvdhoef/aquarius-plus) : a Z80, 512K of RAM, text, tiles, bitmaps and sprites, two AY-3-8910s, and an ESP32 that gives it files and the network. It is to run on the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card) and, from the same code, on a PC with SDL3. Only the hardware layer differs. It is C, with Python scripts.
+
+The owner is Paul Robson. The repository is local : there is nowhere it is pushed to.
+
+## Where it is now
+
+- The plan is agreed. Phase 1, the framework, has been started : no phase is finished.
+
+`plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
+
+## Working rules
+
+- **Only the owner's own code is copied**, from the projects in `/aux/claude`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plan.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
+- Go from one phase to the next without stopping.
+- **Tick each part of `plan.md` as it is done**, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
+- Commit at sensible points, to the local repository. Commit messages : `Part : what changed`, then why.
+- Source files start with the boxed header (Name, Purpose, Date, Author). The style is the C65's : comments aligned in a column, `/** @brief */` on functions. New code is commented.
+- Documents are in short plain sentences, with " : " before an explanation. If something the user can see changes, change its document.
+- A new part has to be added in two places : `source/components/CMakeLists.txt` (board) and `source/runtime/CMakeLists.txt` (PC).
+- Test what a change affects, not everything every time.
+
+## What is left
+
+All of `plan.md` from phase 1.
