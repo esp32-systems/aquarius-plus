@@ -12,14 +12,18 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 8 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse.
+- Phases 1 to 9 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound ; controllers and the mouse ; the menu.
 - **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
 - Tiles, bitmaps, sprites and priority match a model of the video, pixel by pixel. Demos and games look right (Gauntlet, JetPac, Tetris, AQcadia).
 - **A line is drawn on core 1, and a write to the video, character or text RAM waits for the lines before it** : so changes in the middle of the picture are exact. Lines are made 320 wide unless there is 80 column text.
 - `source/tests/video/speed.py` measures the worst pictures on the board : the Z80 always keeps up, but some were drawn at 40 frames a second. The worst are now 54.
 - Sound : the AYs match a simple model exactly, frequencies are right to 0.1%, and a sampled voice played by the board matches its file. It takes 6% of core 1. **Nobody has listened to it yet.**
 - Gamepads work the hand controllers, and give programs their sticks, triggers and buttons. JetPac was played with one. `source/tests/input` pretends that pads and a mouse are plugged in.
-- Phase 9, the menu, is next.
+- The user has tried a real keyboard, mouse and SNES style pad on the board, with `inputtest.aqx` : all work.
+- The menu (Print Screen) has the resets, speed (Normal, 7.16MHz, Turbo : the user wants flat out called Turbo), video timing, skipping the first screen (on to start with, a temporary patch in `aquarius_machine.c`), hand controller by keys, mouse speed, a cartridge, and saving the text screen. The settings are in `/aqplus.cfg` ; the cartridge isn't kept. `source/tests/menu/menu.py` tests it.
+- `control.py`'s RESET command shows the first screen, for the tests, unless it is asked to skip it.
+- The board's card has `/games`, with JetPac, AQcadia, Tetris and TheValley, and `/inputtest.aqx`, put there for tests.
+- Phase 10, networking, is next. The user added phase 14, the Z80's speed, and the 64K cartridges in phase 12. There are no 64K ones on the upstream SD card.
 
 ## Not the emulator's fault
 
@@ -65,4 +69,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 9.
+All of `plan.md` from phase 10.

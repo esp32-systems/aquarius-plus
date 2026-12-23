@@ -4,6 +4,12 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 9 : the menu
+
+- Print Screen opens the menu : reset, speed, video timing, input settings, a cartridge, and saving the text screen. The settings are kept in `aqplus.cfg` on the storage.
+- It starts straight in BASIC. The first screen ("Press RETURN key to start") can be turned back on in the menu.
+- The debugger has an empty line above and below, and its disassembly is in lower case.
+
 ### Phase 8 : controllers and the mouse
 
 - Gamepads work the two hand controllers : the stick or D-pad is the disc, and A, B, X, Y and the shoulders are K1 to K6. The keyboard can be the first one (the menu will choose it).

@@ -239,7 +239,55 @@ def Kept():                                                                     
     Set(DEFAULTS)
     Check("the file",control.Storage(link).ReadAll(SETTINGS),b"speed 0\nwide 0\nskip 1\nhandkeys 0\nmouse 4\n")
 
-PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot }
+CARTS = "/carttest"
+
+def Cartridges():                                                               # Ones made here : what is on pages 16-19
+    storage = control.Storage(link)
+    def Rom(size):                                                              # Each 256 bytes has its own number in it
+        return b"".join(bytes([i,255 - i]) * 128 for i in range(size // 256))
+    files = { "a8k.rom":Rom(8192),"b16k.ROM":Rom(16384),"c64k.bin":Rom(65536),"d65k.rom":Rom(65536) + b"X","e.txt":b"no" }
+    storage.MakeDirectory(CARTS)
+    try:
+        for name in files:
+            storage.WriteAll(CARTS + "/" + name,files[name])
+        def Go(name):                                                           # To a file in the list
+            for i in range(300):
+                row,text = Menu()
+                if text[row].strip() == name:
+                    return
+                Press("down")
+            raise control.ControlError("The list has no " + name)
+        def Choose(name):
+            Open("Cartridge");Press("return")
+            if Menu()[1][1] != CARTS:
+                Go(CARTS[1:] + "/");Press("return")
+            shown = [t.strip() for t in Menu()[1][2:16] if t.strip()]
+            Go(name);Press("return")
+            return shown
+        def Pages():
+            link.Command("PAUSE")
+            return b"".join(control.ReadMemory(link,16 + p,a,4096) for p in range(4) for a in range(0,16384,4096))
+        for name in ("a8k.rom","b16k.ROM","c64k.bin"):
+            shown = Choose(name)
+            Check("the list",shown,["(none)","../","a8k.rom","b16k.ROM","c64k.bin","d65k.rom"])
+            Check(name + " closes the menu",Menu(),None)
+            Check(name + " is at the end",Pages(),b"\xFF" * (65536 - len(files[name])) + files[name])
+            link.Command("RESUME");Open("Cartridge")
+            Check(name + " is shown",Value("Cartridge"),name)
+            Press("esc")
+        Choose("d65k.rom")
+        Check("too big",any("64K at most" in t for t in Menu()[1]),True)
+        Press("esc");Check("back to the menu",Menu()[1][0].strip(),"Aquarius+");Press("esc")
+        Choose("(none)")
+        Check("none",Pages(),b"\xFF" * 65536)
+        link.Command("RESUME");control.WaitScreen(link,"BASIC",15)
+    finally:
+        for name in files:
+            if storage.Exists(CARTS + "/" + name):
+                storage.Delete(CARTS + "/" + name)
+        storage.Delete(CARTS)
+
+PARTS = { "resets":Resets,"speeds":Speeds,"inputs":Inputs,"skips":Skips,"timing":Timing,"screenshot":Screenshot,"cartridges":Cartridges }
 RESTARTS = { "save":Save,"kept":Kept }                                          # These only if asked for
 
 def Main():

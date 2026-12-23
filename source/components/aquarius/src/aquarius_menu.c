@@ -24,7 +24,9 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "aquarius_module_local.h"
 #include "aqvideo_module.h"
 #include "display_module.h"
@@ -40,6 +42,9 @@
 #define ROWS            (AQ_MENU_ROWS)                                              // and down
 #define FIRST_ROW       (2)                                                         // Of the items
 #define VALUE_COLUMN    (22)                                                        // Where their values are
+#define LIST_ROWS       (ROWS - FIRST_ROW - 2)                                      // Of the list of cartridges
+#define MAX_ENTRIES     (256)
+#define CART_MAX        (0x10000)
 #define SCALE           (3)                                                         // Pixel size
 #define CELL            (8 * SCALE)                                                 // A character's size
 #define BOX_WIDTH       ((COLUMNS + 2) * CELL)                                      // With a character's border
@@ -63,12 +68,22 @@ typedef struct {
     void (*choose)(void);                                                           // Return, or NULL : the same as right
 } ITEM;
 
+typedef struct {
+    char name[FS_MAXFILENAMESIZE+1];
+    bool isDirectory;
+} ENTRY;
+
 static bool open = false;
 static bool changed = false;                                                        // It needs drawing.
 static bool settingsChanged = false;                                                // They need saving.
 static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
 static const uint8_t *font = NULL;                                                  // default.chr
+static bool browsing = false;                                                       // Choosing a cartridge
+static ENTRY *entries = NULL;                                                       // What is in the directory
+static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
+static char directory[FS_MAXFILENAMESIZE+1] = "/";
+static char cartridgeName[COLUMNS+1] = "";                                          // What is in it, "" for none
 static char message[COLUMNS+1] = "";                                                // Said until the next key
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
 
@@ -168,6 +183,9 @@ static void _Screenshot(void) {
     if (ok) _Say("Saved as %s",name + 1); else _Say("It can't be saved");
 }
 
+static void _Browse(void);
+static void _Cartridge(char *buffer,int size);
+
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
@@ -178,11 +196,115 @@ static const ITEM items[] = {
     { "Hand control by keys",_Controller,_ChangeController,NULL },
     { "Mouse speed",_MouseSpeed,_ChangeMouseSpeed,NULL },
     { NULL,NULL,NULL,NULL },
+    { "Cartridge",_Cartridge,NULL,_Browse },
     { "Save the text screen",NULL,NULL,_Screenshot },
     { "Close",NULL,NULL,AQMenuClose }
 };
 
 #define ITEMS           ((int)(sizeof(items) / sizeof(ITEM)))
+
+// *******************************************************************************************
+//
+//                                   Choosing a cartridge
+//
+// *******************************************************************************************
+
+//
+//      It lists "(none)", the directories, and the .rom and .bin files. Choosing one puts it in and
+//      turns the Aquarius+ off and on.
+//
+static int _Compare(const void *a,const void *b) {
+    const ENTRY *ea = a,*eb = b;
+    if (ea->isDirectory != eb->isDirectory) return ea->isDirectory ? -1 : 1;
+    return strcasecmp(ea->name,eb->name);
+}
+
+static bool _IsCartridge(const char *name) {
+    int n = strlen(name);
+    return n > 4 && (strcasecmp(name + n - 4,".rom") == 0 || strcasecmp(name + n - 4,".bin") == 0);
+}
+
+static void _AddEntry(const char *name,bool isDirectory) {
+    strcpy(entries[entryCount].name,name);
+    entries[entryCount++].isDirectory = isDirectory;
+}
+
+static void _ReadDirectory(void) {
+    entryCount = entry = top = 0;
+    _AddEntry("(none)",false);
+    if (strcmp(directory,"/") != 0) _AddEntry("..",true);
+    int first = entryCount;
+    int32_t h = FSOpenDirectory(directory);
+    if (h < 0) return;
+    FSOBJECTINFO info;
+    int32_t e;
+    while (entryCount < MAX_ENTRIES && ((e = FSReadDirectory(h,&info)) == 0 || e == FSERR_BADNAME)) {
+        if (e != 0 || info.name[0] == '.' || info.isHidden) continue;
+        if (info.isDirectory || _IsCartridge(info.name)) _AddEntry(info.name,info.isDirectory);
+    }
+    FSCloseDirectory(h);
+    qsort(entries + first,entryCount - first,sizeof(ENTRY),_Compare);
+}
+
+static void _Browse(void) {
+    if (!STGIsAvailable()) { _Say("There is no storage");return; }
+    if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
+    if (entries == NULL) { _Say("There is no memory for it");return; }
+    browsing = true;
+    _ReadDirectory();
+}
+
+/**
+ * @brief      Put in a cartridge from the storage, or take it out.
+ *
+ * @param[in]  name  The file, or NULL for none
+ *
+ * @return     NULL, or why it can't be. It needs AQRestart(true) to be used.
+ */
+const char *AQLoadCartridge(const char *name) {
+    cartridgeName[0] = '\0';
+    if (name == NULL) { AQSetCartridge(NULL,0);return NULL; }
+    FSOBJECTINFO info;
+    if (FSStatus((char *)name,&info) != 0 || info.isDirectory) return "It can't be read";
+    if (info.size == 0 || info.size > CART_MAX) return "It isn't a cartridge (64K at most)";
+    uint8_t *data = malloc(info.size);
+    if (data == NULL) return "There is no memory for it";
+    int32_t h = FSOpenMode((char *)name,FSMODE_READ);
+    bool ok = h >= 0 && FSRead(h,data,info.size) == (int32_t)info.size;
+    if (h >= 0) FSClose(h);
+    if (ok) {
+        AQSetCartridge(data,info.size);
+        const char *slash = strrchr(name,'/');
+        snprintf(cartridgeName,sizeof(cartridgeName),"%s",slash == NULL ? name : slash + 1);
+    }
+    free(data);
+    return ok ? NULL : "It can't be read";
+}
+
+static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",cartridgeName[0] ? cartridgeName : "None"); }
+
+/**
+ * @brief      Return, on the list.
+ */
+static void _ChooseEntry(void) {
+    ENTRY *e = &entries[entry];
+    char name[FS_MAXFILENAMESIZE+1];
+    const char *problem = NULL;
+    if (e->isDirectory && strcmp(e->name,"..") == 0) {                              // Up a directory
+        char *slash = strrchr(directory,'/');
+        slash[slash == directory ? 1 : 0] = '\0';
+        _ReadDirectory();
+        return;
+    }
+    if (strlen(directory) + strlen(e->name) + 1 > FS_MAXFILENAMESIZE) { _Say("The name is too long");return; }
+    strcpy(name,directory);
+    if (name[1] != '\0') strcat(name,"/");
+    strcat(name,e->name);
+    if (e->isDirectory) { strcpy(directory,name);_ReadDirectory();return; }         // Into one
+    problem = AQLoadCartridge(entry == 0 ? NULL : name);
+    if (problem != NULL) { _Say("%s",problem);return; }
+    _ColdReset();
+}
 
 // *******************************************************************************************
 //
@@ -215,8 +337,18 @@ static void _DrawCharacter(uint8_t *fb,int column,int row,uint8_t c,uint32_t ink
 static void _Draw(void) {
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';
-    _Print(0,(COLUMNS - 9) / 2,"Aquarius+");
-    for (int i = 0;i < ITEMS;i++) {
+    if (browsing) {
+        _Print(0,(COLUMNS - 9) / 2,"Cartridge");
+        _Print(1,0,directory);
+        if (entry < top) top = entry;
+        if (entry >= top + LIST_ROWS) top = entry - LIST_ROWS + 1;
+        for (int i = 0;i < LIST_ROWS && top + i < entryCount;i++) {
+            _Print(FIRST_ROW + i,1,entries[top + i].name);
+            int length = strlen(entries[top + i].name);
+            if (entries[top + i].isDirectory) _Print(FIRST_ROW + i,length + 1,"/");
+        }
+    } else _Print(0,(COLUMNS - 9) / 2,"Aquarius+");
+    for (int i = 0;i < ITEMS && !browsing;i++) {
         if (items[i].name == NULL) continue;
         _Print(FIRST_ROW + i,1,items[i].name);
         if (items[i].value != NULL) {
@@ -226,14 +358,14 @@ static void _Draw(void) {
         }
     }
     _Print(ROWS - 2,(COLUMNS - (int)strlen(message)) / 2,message);
-    _Print(ROWS - 1,0,"RETURN or arrows change, ESC closes");
+    _Print(ROWS - 1,0,browsing ? "RETURN chooses, ESC goes back" : "RETURN or arrows change, ESC closes");
 
     uint8_t *fb = DSPGetFrameBuffer();
     if (fb == NULL) return;
     DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,COLOUR_BORDER);
     for (int row = 0;row < ROWS;row++) {
         uint32_t ink = (row == 0) ? COLOUR_TITLE : COLOUR_INK,paper = COLOUR_PAPER;
-        if (row == FIRST_ROW + selected) { paper = ink;ink = COLOUR_PAPER; }
+        if (row == AQMenuGetSelected()) { paper = ink;ink = COLOUR_PAPER; }
         for (int column = 0;column < COLUMNS;column++) _DrawCharacter(fb,column,row,text[row][column],ink,paper);
     }
     const char *commit = BUILD_COMMIT;                                              // In the frame's bottom edge, on the right
@@ -267,7 +399,7 @@ void AQMenuOpen(void) {
     if (DBGIsShowing()) return;
     #endif
     if (open || font == NULL) return;
-    open = changed = true;selected = 0;message[0] = '\0';
+    open = changed = true;browsing = false;selected = 0;message[0] = '\0';
     SNDMute(true);
 }
 
@@ -301,7 +433,23 @@ const char *AQMenuGetText(int row) {
     return text[row];
 }
 
-int AQMenuGetSelected(void) { return FIRST_ROW + selected; }
+int AQMenuGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected); }
+
+/**
+ * @brief      A key, when the list of cartridges is shown.
+ */
+static void _BrowseKey(uint8_t code) {
+    switch (code) {
+        case KEY_UP:        entry--;break;
+        case KEY_DOWN:      entry++;break;
+        case KEY_PAGEUP:    entry -= LIST_ROWS;break;
+        case KEY_PAGEDOWN:  entry += LIST_ROWS;break;
+        case KEY_ENTER: case KEY_KPENTER: _ChooseEntry();break;
+        case KEY_ESC:       browsing = false;break;
+    }
+    if (entry >= entryCount) entry = entryCount - 1;
+    if (entry < 0) entry = 0;
+}
 
 /**
  * @brief      A key has been pressed.
@@ -319,6 +467,7 @@ bool AQMenuKey(uint8_t code) {
     const ITEM *item = &items[selected];
     int direction = (code == KEY_LEFT) ? -1 : 1;
     changed = true;message[0] = '\0';
+    if (browsing) { _BrowseKey(code);return true; }
     switch (code) {
         case KEY_UP: case KEY_DOWN:                                                 // Past any gap, and round
             direction = (code == KEY_UP) ? ITEMS - 1 : 1;

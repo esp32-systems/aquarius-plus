@@ -48,6 +48,7 @@
 //      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
 //      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
 //                                  to the ROMs : OK <exit code, - if running> <what it printed>
+//      CARTRIDGE [file]            Put it in, or with no file take it out. RESET 1 to use it
 //      MENU                        OK, and if the menu is open the row chosen and its text, 36 x 18
 //      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
 //                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
@@ -392,6 +393,14 @@ static void _Type(void) {
     _Reply("OK");_AddText(" %X",AQTypingLeft());
 }
 
+static void _Cartridge(void) {
+    char name[FS_MAXFILENAMESIZE+1];
+    if (argumentCount > 1 && !_Name(1,name)) { _Error("arguments",0);return; }
+    const char *problem = AQLoadCartridge(argumentCount > 1 ? name : NULL);
+    if (problem != NULL) { _Error(problem,0);return; }
+    _Reply("OK");
+}
+
 static void _Menu(void) {
     _Reply("OK");
     if (!AQMenuIsOpen()) return;
@@ -548,6 +557,7 @@ static void _Execute(void) {
     else if (strcmp(word,"JOY") == 0) _Joystick();
     else if (strcmp(word,"REPORT") == 0) _Report();
     else if (strcmp(word,"KEYSJOY") == 0) _KeyboardController();
+    else if (strcmp(word,"CARTRIDGE") == 0) _Cartridge();
     else if (strcmp(word,"MENU") == 0) _Menu();
     else if (strcmp(word,"KEYS") == 0) _Keys();
     else if (strcmp(word,"TEST") == 0) _Test();

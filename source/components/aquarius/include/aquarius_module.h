@@ -110,6 +110,7 @@ void AQMenuOpen(void);
 void AQMenuClose(void);
 bool AQMenuIsOpen(void);                                                            // The Aquarius+ is stopped.
 const char *AQMenuGetText(int row);                                                 // What it shows (control.py)
+const char *AQLoadCartridge(const char *name);                                      // NULL, or why not. NULL takes it out
 int AQMenuGetSelected(void);                                                        // The row chosen
 
 bool AQType(const uint8_t *text,int length);                                        // false : there is no room
