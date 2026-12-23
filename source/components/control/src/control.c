@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      control.c
-//      Purpose :   Control of the C65 from the PC, over the serial link.
+//      Purpose :   Control of the Aquarius+ from the PC, over the serial link.
 //      Date :      11th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -11,16 +11,16 @@
 //
 //      A program on the PC (source/scripts/control.py) sends commands over the serial
 //      link : on the board the USB-C port the log uses, in the runtime a TCP port (-control).
-//      They are done by CTLUpdate(), between the C65's frames.
+//      They are done by CTLUpdate(), between the Aquarius+'s frames.
 //
 //      A command is a line of text : a word, then its arguments, separated by spaces. Every
 //      number, and every name or data, is in hex (names and data as two digits a byte), so
 //      nothing needs quoting. The reply is a line : "OK", perhaps followed by a space and
 //      the answer, or "ERR" and a message.
 //
-//      HELLO                       Start : the log is turned off. OK C65CONTROL <version>
+//      HELLO                       Start : the log is turned off. OK AQPLUSCONTROL <version>
 //      BYE                         End : the log is turned on again (also after 10s silence).
-//      STATUS                      OK <paused> <typing> (each 0 or 1)
+//      STATUS                      OK <paused> <frames left to run> <frame count>
 //      DIR <dir>                   OK <entries> : each <D or F>:<size>:<name>, comma separated
 //      READ <file> <offset> <n>    OK <data> : up to n bytes (n up to 4096) from offset
 //      WRITE <file> <offset> <data>   Write into an existing file (extending it at its end)
@@ -28,33 +28,41 @@
 //      DELETE <file>               Delete a file, or an empty directory
 //      RENAME <old> <new>
 //      MKDIR <dir>
-//      MOUNT <drive> <file>        Drive 0-3 (unit 8-11) : a D64/D71/D81 image, or a directory
-//      UNMOUNT <drive>             The drive uses the top directory
-//      DISK <drive>                OK <file> : the image, or the directory (ending /)
-//      TYPE <text>                 Type it (up to 255 characters; wait until STATUS says done)
-//      SCREEN                      OK <columns> <rows> <screen codes>, or ERR if not text
-//      REGS                        OK <a> <x> <y> <z> <b> <sp> <pc> <p>
-//      SETREG <reg> <value>        A X Y Z B SP PC P
-//      PEEK <address> <n>          OK <data> : up to 4096 bytes, as the CPU sees them now
-//      POKE <address> <data>       (I/O too)
-//      MEMREAD <address> <n>       The same, at 20 bit physical addresses (RAM and ROM; only
-//      MEMWRITE <address> <data>   RAM can be written)
-//      RESET                       Reset the C65 (disks stay in)
-//      PAUSE, RESUME               Stop and start the C65
-//      SHOT <file>                 The display, as a PPM file (1280 x 720) on the storage
+//      REGS                        OK then AF BC DE HL IX IY SP PC AF' BC' DE' HL' I R IM IFF1
+//      SETREG <reg> <value>        AF BC DE HL IX IY SP PC, or A F B C D E H L I R
+//      PEEK <address> <n>          OK <data> : up to 4096 bytes, as the Z80 sees them now
+//      POKE <address> <data>
+//      PAGEREAD <page> <offset> <n>      The same, from a page (0-3F), whatever the banks are
+//      PAGEWRITE <page> <offset> <data>
+//      PORTS                       OK <data> : what $E0-$FF read, with no side effects
+//      OUT <port> <value>          Write a port
+//      RESET <cold>                0 the reset key, 1 off and on
+//      PAUSE, RESUME               Stop and start the Aquarius+
+//      RUN <frames>                Run that many frames, then pause
+//      SPEED [n]                   OK <n> : times real speed, 0 flat out
+//      JOY <n> <value>             What is on hand controller 0 or 1 (0 bits pressed), until it is
+//                                  FF
+//      KEYS <modifiers> [codes]    Hold these USB keys (hex pairs, 6 at most), until the next KEYS
+//      TEST <n>                    1 start the test program in page 32, 2 how is it doing, 0 go back
+//                                  to the ROMs : OK <exit code, - if running> <what it printed>
+//      STATS                       OK <us> <T-states> <us busy> <frames> <drawn> <free memory>
+//      TASKS                       OK <name>:<core>:<us>, ... since the last TASKS (the board)
+//      LINE <y>                    OK <count><colour>... : a line of the display (720), count 3
+//                                  digits, colour 6 (red, green, blue) ; or = as the one above
 //
 
 #include <string.h>
 #include <ctype.h>
 #include "control_module.h"
-#include "c65_module.h"
-#include "cpu_module.h"
+#include "aquarius_module.h"
+#include "keyboard_module.h"
+#include "z80_module.h"
 #include "storage_module.h"
 #include "display_module.h"
 
 #define VERSION         (1)
 #define MAX_DATA        (4096)                                                      // Bytes a command or reply carries
-#define LINE_SIZE       (MAX_DATA * 2 + 512)
+#define LINE_SIZE       (DSP_WIDTH * 9 + 64)                                        // (A LINE, with every pixel different)
 #define TIMEOUT_MS      (10000)                                                     // Silence : the log comes back.
 #define TIME_SLICE_MS   (20)                                                        // Longest CTLUpdate() runs for
 
@@ -62,7 +70,7 @@ static char command[LINE_SIZE];                                                 
 static int commandLength = 0;
 static char reply[LINE_SIZE];                                                       // The line going out
 static uint8_t data[MAX_DATA];
-static bool connected = false,paused = false;
+static bool connected = false;
 static uint32_t lastCommand;
 
 // *******************************************************************************************
@@ -227,114 +235,174 @@ static void _Rename(void) {
 
 // *******************************************************************************************
 //
-//                                      C65 commands
+//                                      Aquarius+ commands
 //
 // *******************************************************************************************
 
-static void _Mount(bool in) {
-    uint32_t drive;
-    char name[FS_MAXFILENAMESIZE+1];
-    if (!_Number(1,&drive) || drive >= C65_UNITS || (in && !_Name(2,name))) { _Error("arguments",0);return; }
-    if (!C65InsertDisk(drive,in ? name : NULL)) { _Error("not a disk image or directory",0);return; }
-    _Reply("OK");
-}
-
-//
-//      The display, as a PPM file : P6, then the pixels red, green, blue (the frame buffer is
-//      blue, green, red).
-//
-static void _Shot(void) {
-    char name[FS_MAXFILENAMESIZE+1];
-    static uint8_t row[DSP_STRIDE];
-    if (!_Name(1,name)) { _Error("arguments",0);return; }
-    uint8_t *fb = DSPGetFrameBuffer();
-    if (fb == NULL) { _Error("no display",0);return; }
-    int32_t e = FSCreate(name);
-    int32_t h = (e < 0) ? e : FSOpen(name);
-    if (h < 0) { _Error("create",h);return; }
-    char header[32];
-    snprintf(header,sizeof(header),"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
-    e = FSWrite(h,header,strlen(header));
-    for (int y = 0;y < DSP_HEIGHT && e >= 0;y++) {
-        const uint8_t *p = fb + y * DSP_STRIDE;
-        for (int x = 0;x < DSP_WIDTH * 3;x += 3) { row[x] = p[x+2];row[x+1] = p[x+1];row[x+2] = p[x]; }
-        e = FSWrite(h,row,DSP_STRIDE);
-    }
-    FSClose(h);
-    if (e < 0) _Error("write",e); else _Reply("OK");
-}
-
-static void _Disk(void) {
-    uint32_t drive;
-    if (!_Number(1,&drive) || drive >= C65_UNITS) { _Error("drive",0);return; }
-    const char *name = C65GetDisk(drive);
-    _Reply("OK");
-    strcat(reply," ");_AddHex((const uint8_t *)name,strlen(name));
-}
-
-static void _Type(void) {
-    char text[256];
-    int count = _Bytes(1,(uint8_t *)text,255);
-    if (count < 0) { _Error("text",0);return; }
-    text[count] = '\0';
-    C65TypeText(text);
-    _Reply("OK");
-}
-
-static void _Screen(void) {
-    uint8_t *chars;
-    int columns,rows;
-    if (!C65GetTextScreen(&chars,&columns,&rows)) { _Error("not text",0);return; }
-    _Reply("OK");
-    _AddText(" %X",columns);_AddText(" %X ",rows);
-    _AddHex(chars,columns * rows);
-}
-
 static void _Registers(void) {
+    const uint16_t values[] = { z80.af.w,z80.bc.w,z80.de.w,z80.hl.w,z80.ix.w,z80.iy.w,z80.sp.w,z80.pc,
+                                z80.af_.w,z80.bc_.w,z80.de_.w,z80.hl_.w };
     _Reply("OK");
-    _AddText(" %02X",cpu4510.a);_AddText(" %02X",cpu4510.x);_AddText(" %02X",cpu4510.y);
-    _AddText(" %02X",cpu4510.z);_AddText(" %02X",cpu4510.b);
-    _AddText(" %04X",(cpu4510.sph << 8) | cpu4510.s);_AddText(" %04X",cpu4510.pc);
-    _AddText(" %02X",cpu4510.p);
+    for (int i = 0;i < 12;i++) _AddText(" %04X",values[i]);
+    _AddText(" %02X",z80.i);_AddText(" %02X",(z80.r & 0x7F) | z80.r7);_AddText(" %X",z80.im);_AddText(" %X",z80.iff1);
 }
 
 static void _SetRegister(void) {
+    static const struct { const char *name;uint16_t *value; } pairs[] = {
+        { "AF",&z80.af.w },{ "BC",&z80.bc.w },{ "DE",&z80.de.w },{ "HL",&z80.hl.w },
+        { "IX",&z80.ix.w },{ "IY",&z80.iy.w },{ "SP",&z80.sp.w },{ "PC",&z80.pc },{ NULL,NULL }
+    };
+    static const struct { const char *name;uint8_t *value; } bytes[] = {
+        { "A",&z80.af.b.h },{ "F",&z80.af.b.l },{ "B",&z80.bc.b.h },{ "C",&z80.bc.b.l },
+        { "D",&z80.de.b.h },{ "E",&z80.de.b.l },{ "H",&z80.hl.b.h },{ "L",&z80.hl.b.l },{ "I",&z80.i },{ NULL,NULL }
+    };
     uint32_t value;
     if (argumentCount < 3 || !_Number(2,&value)) { _Error("arguments",0);return; }
     char *r = arguments[1];
     for (char *p = r;*p != '\0';p++) *p = toupper(*p);
-    if (strcmp(r,"A") == 0) cpu4510.a = value & 0xFF;
-    else if (strcmp(r,"X") == 0) cpu4510.x = value & 0xFF;
-    else if (strcmp(r,"Y") == 0) cpu4510.y = value & 0xFF;
-    else if (strcmp(r,"Z") == 0) cpu4510.z = value & 0xFF;
-    else if (strcmp(r,"B") == 0) cpu4510.b = value & 0xFF;
-    else if (strcmp(r,"SP") == 0) { cpu4510.s = value & 0xFF;cpu4510.sph = (value >> 8) & 0xFF; }
-    else if (strcmp(r,"PC") == 0) cpu4510.pc = value & 0xFFFF;
-    else if (strcmp(r,"P") == 0) cpu4510.p = value & 0xFF;
-    else { _Error("register",0);return; }
+    bool found = false;
+    for (int i = 0;pairs[i].name != NULL;i++) if (strcmp(r,pairs[i].name) == 0) { *pairs[i].value = value;found = true; }
+    for (int i = 0;bytes[i].name != NULL;i++) if (strcmp(r,bytes[i].name) == 0) { *bytes[i].value = value;found = true; }
+    if (strcmp(r,"R") == 0) { z80.r = value;z80.r7 = value & 0x80;found = true; }
+    if (!found) { _Error("register",0);return; }
+    if (strcmp(r,"PC") == 0) z80.halted = false;
     _Reply("OK");
 }
 
-static void _Peek(bool physical) {
+static void _Peek(void) {
     uint32_t address,count;
     if (!_Number(1,&address) || !_Number(2,&count) || count > MAX_DATA) { _Error("arguments",0);return; }
-    for (uint32_t i = 0;i < count;i++) {
-        uint32_t a = address + i;
-        data[i] = physical ? C65ReadPhysical(a & 0xFFFFF) : C65ReadCPU(a & 0xFFFF);
-    }
+    for (uint32_t i = 0;i < count;i++) data[i] = AQReadMemory(address + i);
     _Reply("OK ");
     _AddHex(data,count);
 }
 
-static void _Poke(bool physical) {
+static void _Poke(void) {
     uint32_t address;
     int count = _Bytes(2,data,MAX_DATA);
     if (!_Number(1,&address) || count < 0) { _Error("arguments",0);return; }
-    for (int i = 0;i < count;i++) {
-        uint32_t a = address + i;
-        if (physical) C65WritePhysicalMemory(a & 0xFFFFF,data[i]); else C65WriteCPU(a & 0xFFFF,data[i]);
-    }
+    for (int i = 0;i < count;i++) AQWriteMemory(address + i,data[i]);
     _Reply("OK");
+}
+
+static void _PageRead(void) {
+    uint32_t page,offset,count;
+    if (!_Number(1,&page) || !_Number(2,&offset) || !_Number(3,&count) || page > 63 || count > MAX_DATA) { _Error("arguments",0);return; }
+    for (uint32_t i = 0;i < count;i++) data[i] = AQReadPage(page,offset + i);
+    _Reply("OK ");
+    _AddHex(data,count);
+}
+
+static void _PageWrite(void) {
+    uint32_t page,offset;
+    int count = _Bytes(3,data,MAX_DATA);
+    if (!_Number(1,&page) || !_Number(2,&offset) || page > 63 || count < 0) { _Error("arguments",0);return; }
+    for (int i = 0;i < count;i++) AQWritePage(page,offset + i,data[i]);
+    _Reply("OK");
+}
+
+static void _Ports(void) {
+    for (int i = 0;i < 32;i++) data[i] = AQPeekPort(0xE0 + i);
+    _Reply("OK ");
+    _AddHex(data,32);
+}
+
+static void _Out(void) {
+    uint32_t port,value;
+    if (!_Number(1,&port) || !_Number(2,&value)) { _Error("arguments",0);return; }
+    AQWritePort(port,value);
+    _Reply("OK");
+}
+
+static void _Joystick(void) {
+    uint32_t n,value;
+    if (!_Number(1,&n) || !_Number(2,&value) || n > 1) { _Error("arguments",0);return; }
+    AQHoldController(n,value);
+    _Reply("OK");
+}
+
+static void _Keys(void) {
+    uint32_t modifiers;
+    int count = (argumentCount > 2) ? _Bytes(2,data,6) : 0;
+    if (!_Number(1,&modifiers) || count < 0) { _Error("arguments",0);return; }
+    KBDHoldKeys(modifiers,data,count);
+    _Reply("OK");
+}
+
+static void _Speed(void) {
+    uint32_t n;
+    if (argumentCount > 1) {
+        if (!_Number(1,&n) || n > AQ_MAX_SPEED) { _Error("arguments",0);return; }
+        AQSetSpeed(n);
+    }
+    _Reply("OK");_AddText(" %X",AQGetRunSpeed());
+}
+
+static void _Run(void) {
+    uint32_t frames;
+    if (!_Number(1,&frames)) { _Error("arguments",0);return; }
+    AQRunFrames(frames);
+    AQDrawNextFrame();                                                              // (So a picture is of now.)
+    _Reply("OK");
+}
+
+static void _Reset(void) {
+    uint32_t cold = 0;
+    _Number(1,&cold);
+    AQReset(cold != 0);
+    _Reply("OK");
+}
+
+static void _Test(void) {
+    uint32_t what;
+    if (!_Number(1,&what) || what > 2) { _Error("arguments",0);return; }
+    if (what == 0) AQEndTest();
+    if (what == 1) AQStartLoadedTest();
+    int exitCode,length;
+    const char *text = AQGetTestOutput(&exitCode,&length);
+    _Reply("OK");
+    if (exitCode < 0) strcat(reply," -"); else _AddText(" %X",exitCode);
+    if (length > 0) { strcat(reply," ");_AddHex((const uint8_t *)text,length); }
+}
+
+static void _Statistics(void) {
+    const AQSTATISTICS *s = AQGetStatistics();
+    snprintf(reply,LINE_SIZE,"OK %llX %llX %llX %X %X %X",(unsigned long long)COMClockMicroseconds(),
+             (unsigned long long)s->cycles,(unsigned long long)s->busy,(unsigned)s->frames,(unsigned)s->drawn,
+             (unsigned)COMGetFreeSystemMemory());
+}
+
+static void _Tasks(void) {
+    static COMTASKTIME tasks[24];
+    int count = COMGetTaskTimes(tasks,24);
+    _Reply("OK ");
+    for (int i = 0;i < count;i++) {
+        for (char *p = tasks[i].name;*p != '\0';p++) if (*p == ' ' || *p == ',' || *p == ':') *p = '_';
+        int n = strlen(reply);
+        snprintf(reply + n,LINE_SIZE - n,"%s%s:%d:%X",i ? "," : "",tasks[i].name,tasks[i].core,(unsigned)tasks[i].us);
+    }
+}
+
+//
+//      A line of the display, as runs of a colour : most are the same as the one above, or have
+//      few, so a picture is quick to send.
+//
+static void _Line(void) {
+    uint32_t y;
+    if (!_Number(1,&y) || y >= DSP_HEIGHT) { _Error("line",0);return; }
+    static const uint8_t *fb = NULL;
+    if (y == 0 || fb == NULL) fb = DSPGetFrameBuffer();                             // (It waits for lines being drawn.)
+    if (fb == NULL) { _Error("no display",0);return; }
+    const uint8_t *p = fb + y * DSP_STRIDE;
+    if (y > 0 && memcmp(p,p - DSP_STRIDE,DSP_STRIDE) == 0) { _Reply("OK =");return; }
+    _Reply("OK ");
+    char *out = reply + 3;
+    for (int x = 0;x < DSP_WIDTH && out - reply < LINE_SIZE - 16;) {
+        int start = x;
+        const uint8_t *c = p + x * 3;
+        while (x < DSP_WIDTH && memcmp(p + x * 3,c,3) == 0) x++;
+        out += sprintf(out,"%03X%02X%02X%02X",x - start,c[2],c[1],c[0]);
+    }
 }
 
 // *******************************************************************************************
@@ -358,11 +426,11 @@ static void _Execute(void) {
     for (char *q = word;*q != '\0';q++) *q = toupper(*q);
     if (strcmp(word,"HELLO") == 0) {
         connected = true;COMSetLogging(false);
-        snprintf(reply,LINE_SIZE,"OK C65CONTROL %d",VERSION);
+        snprintf(reply,LINE_SIZE,"OK AQPLUSCONTROL %d",VERSION);
     } else if (!connected) {                                                        // Anything else first : ignored.
         return;
     } else if (strcmp(word,"BYE") == 0) { _Reply("OK"); }
-    else if (strcmp(word,"STATUS") == 0) { _Reply("OK");_AddText(" %d",paused);_AddText(" %d",C65IsTyping()); }
+    else if (strcmp(word,"STATUS") == 0) { _Reply("OK");_AddText(" %d",AQIsPaused());_AddText(" %X",AQFramesLeft());_AddText(" %X",AQGetFrameCount()); }
     else if (strcmp(word,"DIR") == 0) _Dir();
     else if (strcmp(word,"READ") == 0) _Read();
     else if (strcmp(word,"WRITE") == 0) _Write();
@@ -370,21 +438,25 @@ static void _Execute(void) {
     else if (strcmp(word,"DELETE") == 0) _NameCommand(_DeleteAny,"delete");
     else if (strcmp(word,"MKDIR") == 0) _NameCommand(FSCreateDirectory,"mkdir");
     else if (strcmp(word,"RENAME") == 0) _Rename();
-    else if (strcmp(word,"MOUNT") == 0) _Mount(true);
-    else if (strcmp(word,"UNMOUNT") == 0) _Mount(false);
-    else if (strcmp(word,"DISK") == 0) _Disk();
-    else if (strcmp(word,"SHOT") == 0) _Shot();
-    else if (strcmp(word,"TYPE") == 0) _Type();
-    else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"REGS") == 0) _Registers();
     else if (strcmp(word,"SETREG") == 0) _SetRegister();
-    else if (strcmp(word,"PEEK") == 0) _Peek(false);
-    else if (strcmp(word,"POKE") == 0) _Poke(false);
-    else if (strcmp(word,"MEMREAD") == 0) _Peek(true);
-    else if (strcmp(word,"MEMWRITE") == 0) _Poke(true);
-    else if (strcmp(word,"RESET") == 0) { C65Reset();_Reply("OK"); }
-    else if (strcmp(word,"PAUSE") == 0) { paused = true;_Reply("OK"); }
-    else if (strcmp(word,"RESUME") == 0) { paused = false;_Reply("OK"); }
+    else if (strcmp(word,"PEEK") == 0) _Peek();
+    else if (strcmp(word,"POKE") == 0) _Poke();
+    else if (strcmp(word,"PAGEREAD") == 0) _PageRead();
+    else if (strcmp(word,"PAGEWRITE") == 0) _PageWrite();
+    else if (strcmp(word,"PORTS") == 0) _Ports();
+    else if (strcmp(word,"OUT") == 0) _Out();
+    else if (strcmp(word,"RESET") == 0) _Reset();
+    else if (strcmp(word,"PAUSE") == 0) { AQPause(true);AQDrawNextFrame();_Reply("OK"); }
+    else if (strcmp(word,"RESUME") == 0) { AQPause(false);_Reply("OK"); }
+    else if (strcmp(word,"RUN") == 0) _Run();
+    else if (strcmp(word,"SPEED") == 0) _Speed();
+    else if (strcmp(word,"JOY") == 0) _Joystick();
+    else if (strcmp(word,"KEYS") == 0) _Keys();
+    else if (strcmp(word,"TEST") == 0) _Test();
+    else if (strcmp(word,"STATS") == 0) _Statistics();
+    else if (strcmp(word,"TASKS") == 0) _Tasks();
+    else if (strcmp(word,"LINE") == 0) _Line();
     else _Error("unknown command",0);
     strcat(reply,"\n");
     COMSerialWriteBlock((const uint8_t *)reply,strlen(reply));
@@ -412,11 +484,4 @@ void CTLUpdate(void) {
     if (connected && COMClock() - lastCommand > TIMEOUT_MS) {                       // Gone quiet : the log back.
         connected = false;COMSetLogging(true);
     }
-}
-
-/**
- * @return     true if the C65 is paused (PAUSE).
- */
-bool CTLIsPaused(void) {
-    return paused;
 }

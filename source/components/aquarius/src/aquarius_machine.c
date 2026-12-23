@@ -34,10 +34,12 @@
 #define VIDEO_PAGE      (20)                                                        // the video RAM,
 #define CHARACTER_PAGE  (21)                                                        // the character RAM,
 #define BOOT_PAGES      (4)                                                         // and 0-3 the boot ROM.
+#define BUSY_PARTS      (8)                                                         // Parts of a line, when samples are played
 #define BLOCK           (1024)                                                      // The tables' pointers are to 1K.
 
 static uint8_t *ram = NULL;                                                         // 512K (in PSRAM, on the board)
 static uint8_t *cartridge = NULL;                                                   // 64K, or NULL for none
+static const AQROM *boot = NULL;                                                    // The boot ROM, and
 static uint8_t bootROM[BLOCK];                                                      // Its 256 bytes, 4 times
 static uint8_t nothing[BLOCK];                                                      // $FF : no memory there
 static uint8_t unwanted[BLOCK];                                                     // Where writes to ROM go
@@ -56,10 +58,14 @@ static bool cassetteOut,printerOut,cpmBit;                                      
 static bool resetWanted = false;                                                    // $FB bit 7 was written.
 static bool testing = false;                                                        // A test program : port $D0 prints a
                                                                                     // character, $D1 ends with an exit code.
+#define TEST_OUTPUT     (4096)
+static bool testKept = false;                                                       // control.py wants its output :
+static char testOutput[TEST_OUTPUT];                                                // what it has printed,
+static int testLength = 0,testExit = -1;                                            // and its exit code, once it has ended.
 
 static uint32_t frameCount = 0;
 static int cyclesOver = 0;                                                          // T-states run past a line's end
-static int quarterCycles = 0;                                                       // Part of a T-state, carried
+static int partCycles = 0;                                                          // 32nds of a T-state, carried
 
 // *******************************************************************************************
 //
@@ -183,12 +189,14 @@ static uint8_t _In(uint16_t address) {
     if ((systemControl & CTL_NOPORTS) &&                                            // Not there, as on an Aquarius
         (port < 0xF6 || port == 0xF8 || port == 0xF9)) return 0xFF;
     if (port < 0xF0) {
-        uint8_t data = AQVReadPort(port & 15);
-        return data;
+        return AQVReadPort(port & 15);
     }
+    if ((systemControl & CTL_NOSOUND) && port >= 0xF6 && port <= 0xF9) return 0xFF;
     switch (port) {
         case 0xF0: case 0xF1: case 0xF2: case 0xF3:
             return banks[port & 3];
+        case 0xF6: case 0xF7: case 0xF8: case 0xF9:                                 // The AYs
+            return AQSoundRead(port >= 0xF8);
         case 0xFA:                                                                  // The keyboard buffer
             return AQKeyBufferRead();
         case 0xFB:                                                                  // SYSCTRL
@@ -206,21 +214,36 @@ static uint8_t _In(uint16_t address) {
 }
 
 /**
+ * @brief      A test program's ports : $D0 prints a character, $D1 ends with an exit code. When
+ *             control.py started it, they are kept for it.
+ */
+static void _TestOut(int port,uint8_t data) {
+    if (port == 0xD0) {
+        if (!testKept) { fputc(data,stdout);fflush(stdout); }
+        else if (testLength < TEST_OUTPUT) testOutput[testLength++] = data;
+    }
+    if (port == 0xD1) {
+        testExit = data;
+        #ifdef RUNTIME
+        if (!testKept) SYSExit(data);
+        #endif
+    }
+}
+
+/**
  * @brief      Write a port.
  */
 static void _Out(uint16_t address,uint8_t data) {
     int port = address & 0xFF;
     if (port < 0xE0) {
-        if (testing && port == 0xD0) { fputc(data,stdout);fflush(stdout); }         // A test's : print a character,
-        #ifdef RUNTIME
-        if (testing && port == 0xD1) SYSExit(data);                                 // or end, with an exit code.
-        #endif
+        if (testing) _TestOut(port,data);
         return;
     }
     if ((systemControl & CTL_NOPORTS) && (port < 0xF6 || port == 0xF8 || port == 0xF9)) return;
     if (port < 0xF0) {
         bool text = (port == 0xE0 && ((AQVGetControl() ^ data) & (AQV_PAGE | AQV_80_COLUMNS)) != 0);
         AQVWritePort(port & 15,data);
+        if (port == 0xEC) AQSoundDAC(data);                                         // ($EC is VLINE to read, the DAC to write.)
         if (text) {                                                                 // The text RAM the Z80 sees has changed.
             for (int i = 0;i < 4;i++) if (banks[i] & 0x40) _SetBank(i);
         }
@@ -230,6 +253,9 @@ static void _Out(uint16_t address,uint8_t data) {
     switch (port) {
         case 0xF0: case 0xF1: case 0xF2: case 0xF3:
             if (banks[port & 3] != data) { banks[port & 3] = data;_SetBank(port & 3); }
+            break;
+        case 0xF6: case 0xF7: case 0xF8: case 0xF9:                                 // The AYs
+            if (!(systemControl & CTL_NOSOUND)) AQSoundWrite(port >= 0xF8,(port & 1) != 0,data);
             break;
         case 0xFA:
             AQKeyBufferClear();break;
@@ -241,7 +267,7 @@ static void _Out(uint16_t address,uint8_t data) {
             }
             break;
         case 0xFC:
-            cassetteOut = data & 1;break;
+            cassetteOut = data & 1;AQSoundBeeper(cassetteOut);break;
         case 0xFD:                                                                  // (The CP/M bit does nothing, as in
             cpmBit = data & 1;break;                                                // the FPGA.)
         case 0xFE:
@@ -259,6 +285,7 @@ uint8_t AQPeekPort(int port) {
 }
 
 void AQWritePort(int port,uint8_t data) { _Out(port & 0xFF,data); }
+int AQGetBank(int bank) { return banks[bank & 3]; }
 
 #define Z80_READ(a)         _Read(a)
 #define Z80_FETCH(a)        _Read(a)
@@ -279,7 +306,18 @@ int Z80Execute(int cycles) { return Z80ExecuteInstructions(cycles); }
 //
 // *******************************************************************************************
 
+#ifdef CPU_DEBUGGER
 static void _DebugReset(void) { AQReset(false); }
+
+//
+//      The debugger's lines : the banks, SYSCTRL, the line, VCTRL and the interrupts (those
+//      that have happened, and those wanted).
+//
+static void _DebugInfo(int line,char *buffer) {
+    if (line == 0) sprintf(buffer,"BK%02X %02X %02X %02X S%X",banks[0],banks[1],banks[2],banks[3],systemControl);
+    if (line == 1) sprintf(buffer,"LN%03d V%02X I%X/%X",AQVGetLine(),AQVGetControl(),AQVReadPort(15),AQVReadPort(14));
+}
+#endif
 
 /**
  * @brief      Set up the machine, and turn it on.
@@ -289,7 +327,7 @@ static void _DebugReset(void) { AQReset(false); }
  * @return     false if there is no memory, or the boot ROM is missing.
  */
 bool AQInitialise(const AQROM *roms) {
-    const AQROM *boot = roms;
+    boot = roms;
     while (boot->name != NULL && strcmp(boot->name,"fpgarom.bin") != 0) boot++;
     if (boot->name == NULL || boot->size != 256) { LOG("No boot ROM");return false; }
     for (int i = 0;i < BLOCK;i++) bootROM[i] = boot->data[i & 255];
@@ -298,7 +336,8 @@ bool AQInitialise(const AQROM *roms) {
     memset(nothing,0xFF,sizeof(nothing));
     AQVInitialise();
     #ifdef CPU_DEBUGGER
-    DBGSetMachine(AQReadMemory,NULL,_DebugReset);
+    DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);
+    DBGSetPages(AQReadPage,64,VIDEO_PAGE);
     #endif
     AQReset(true);
     return true;
@@ -314,6 +353,7 @@ void AQReset(bool cold) {
     if (cold) memset(ram,0,RAM_SIZE);
     AQVReset(cold);
     AQKeyboardReset();
+    AQSoundReset();
     memset(banks,0,sizeof(banks));
     systemControl = 0;warmStart = !cold;
     cassetteOut = printerOut = cpmBit = false;
@@ -332,10 +372,43 @@ void AQReset(bool cold) {
  * @param[in]  size  Its size, up to 64K
  */
 void AQStartTest(const uint8_t *data,int size) {
-    testing = true;
+    testing = true;testKept = false;
     for (int i = 0;i < BLOCK;i++) bootROM[i] = ((i & 255) < size) ? data[i & 255] : 0;
     AQReset(true);
     memcpy(ram,data,size > 0x10000 ? 0x10000 : size);
+}
+
+/**
+ * @brief      The same, but the program is already in RAM, and what it prints is kept.
+ */
+void AQStartLoadedTest(void) {
+    testing = testKept = true;testLength = 0;testExit = -1;
+    for (int i = 0;i < BLOCK;i++) bootROM[i] = ram[i & 255];
+    AQReset(false);                                                                 // Turned on, but the RAM is kept.
+    AQVReset(true);
+    warmStart = false;
+}
+
+/**
+ * @brief      Go back to the ROMs.
+ */
+void AQEndTest(void) {
+    testing = false;
+    for (int i = 0;i < BLOCK;i++) bootROM[i] = boot->data[i & 255];
+    AQReset(true);
+}
+
+/**
+ * @brief      What a loaded test has printed.
+ *
+ * @param      exitCode  Set to its exit code, -1 if it hasn't ended
+ * @param      length    Set to the length
+ *
+ * @return     The text (no 0 at the end)
+ */
+const char *AQGetTestOutput(int *exitCode,int *length) {
+    *exitCode = testExit;*length = testLength;
+    return testOutput;
 }
 
 uint32_t AQGetFrameCount(void) { return frameCount; }
@@ -376,10 +449,16 @@ void KEEPINRAM(AQRunFrame)(bool draw) {
     for (int line = 0;line < AQV_LINES;line++) {
         AQVStartLine(line);
         Z80SetIRQ(AQVIRQ() && !resetWanted);
-        quarterCycles += (line == AQV_LINES - 1 ? 455 : 910) * AQGetSpeed();           // (In quarters : the last is half a line.)
-        int cycles = quarterCycles / 4;
-        quarterCycles -= cycles * 4;
-        _RunZ80(cycles);
+        int parts = AQSoundIsBusy() ? BUSY_PARTS : 1;                               // Samples need finer times than a line.
+        for (int part = 0;part < parts;part++) {
+            partCycles += (line == AQV_LINES - 1 ? 455 : 910) * 8 / parts;         // (In 32nds : the last is half a line.)
+            int time = partCycles / 32;                                            // At 3.58MHz
+            partCycles -= time * 32;
+            int cycles = time * AQGetSpeed();                                       // At the speed it is now
+            _RunZ80(cycles);
+            AQCountCycles(cycles);
+            AQSoundAdvance(time);
+        }
         if (draw) AQVDrawLine();
     }
     frameCount++;

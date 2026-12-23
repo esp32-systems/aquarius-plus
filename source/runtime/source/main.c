@@ -103,7 +103,7 @@ static void _Help(void) {
 }
 
 int main(int argc,char *argv[]) {
-    bool headless = false,debug = false;
+    bool headless = false,debug = false,control = false;
     SYSSetArguments(argc,argv);                                                     // (The application may have its own.)
     for (int i = 1;i < argc;i++) {                                                  // Options
         if (strcmp(argv[i],"--help") == 0 || strcmp(argv[i],"-help") == 0 ||        // --help : how to run it
@@ -111,17 +111,17 @@ int main(int argc,char *argv[]) {
         if (strcmp(argv[i],"-storage") == 0 && i+1 < argc) storageDirectory = argv[i+1]; // -storage <dir> : the SD card
         if (strcmp(argv[i],"-headless") == 0) headless = true;                      // -headless : no window or sound
         if (strcmp(argv[i],"-debug") == 0) debug = true;                            // -debug : start in the CPU debugger
-        if (strcmp(argv[i],"-control") == 0 && !SERListen(6565)) {                  // -control : the serial link on TCP
-            printf("Can't listen on port 6565.\n");
-            return 1;
+        if (strcmp(argv[i],"-control") == 0) {                                      // -control : the serial link on TCP
+            control = true;
+            if (!SERListen(6565)) { printf("Can't listen on port 6565.\n");return 1; }
         }
         if (strcmp(argv[i],"-uart") == 0 && !SERListenUart(6511)) {                 // -uart : the UART on TCP
             printf("Can't listen on port 6511.\n");
             return 1;
         }
     }
-    if (headless && debug) {                                                        // It couldn't be seen, or left.
-        printf("-debug and -headless can't be used together.\n");
+    if (headless && debug && !control) {                                            // It couldn't be seen, or left.
+        printf("-debug and -headless can only be used together with -control.\n");
         return 1;
     }
     #ifdef CPU_DEBUGGER

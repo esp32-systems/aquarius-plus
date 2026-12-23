@@ -16,6 +16,7 @@
 //
 //          -speed <n>          Run at n times the speed, 1-16 ; 0 is flat out
 //          -frames <n>         Run for n frames, then close
+//          -screenshot <file>  Save the display (a PPM file on the PC) when it closes
 //          -test <file>        Run a test program (a file on the PC) instead of the ROMs, with
 //                              ports $D0 (print) and $D1 (exit)
 //
@@ -23,12 +24,15 @@
 #include "aqplus.h"
 #include <string.h>
 #include <stdlib.h>
+#ifdef CPU_DEBUGGER
+#include "z80_debugger.h"
+#endif
 
 extern const AQROM aquariusROMs[];                                                  // aquarius_roms.c, made from the ROMs.
 
-static int speed = 1;                                                               // 0 is flat out
 static uint32_t framesWanted = 0;                                                   // -frames, 0 for no limit
 static const char *testFile = NULL;
+static const char *pictureFile = NULL;                                              // -screenshot
 
 /**
  * @brief      Read the command line (the runtime's ; the board has none).
@@ -37,8 +41,9 @@ static void _Options(void) {
     for (int i = 0;i < COMArgumentCount();i++) {
         char *option = COMArgument(i),*value = COMArgument(i + 1);
         if (value == NULL) continue;
-        if (strcmp(option,"-speed") == 0) speed = atoi(value);
+        if (strcmp(option,"-speed") == 0) AQSetSpeed(atoi(value));
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);
+        if (strcmp(option,"-screenshot") == 0) pictureFile = value;
         if (strcmp(option,"-test") == 0) testFile = value;
     }
 }
@@ -59,6 +64,23 @@ static bool _StartTest(void) {
 }
 
 /**
+ * @brief      Save the display, for -screenshot : a PPM file, red, green and blue bytes (the
+ *             frame buffer is blue, green, red).
+ *
+ * @return     false if it can't be.
+ */
+static bool _SavePicture(void) {
+    FILE *f = fopen(pictureFile,"wb");
+    if (f == NULL) { LOG("Can't write %s",pictureFile);return false; }
+    AQDrawNextFrame();                                                              // (It may not have been drawn.)
+    AQRunFrame(true);
+    fprintf(f,"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
+    const uint8_t *p = DSPGetFrameBuffer();
+    for (int i = 0;i < DSP_WIDTH * DSP_HEIGHT;i++,p += 3) { fputc(p[2],f);fputc(p[1],f);fputc(p[0],f); }
+    return fclose(f) == 0;
+}
+
+/**
  * @brief      Run the Aquarius+.
  *
  * @return     Never returns on the board.
@@ -71,23 +93,16 @@ int MAINPROGRAM(void) {
     _Options();
     if (!AQInitialise(aquariusROMs)) return 1;
     if (testFile != NULL && !_StartTest()) { LOG("Can't run %s",testFile);return 1; }
+    SNDSetSource(AQSoundRender);
+    #ifdef CPU_DEBUGGER
+    DBGSetIdle(CTLUpdate);                                                          // Commands work in the debugger too.
+    #endif
     LOG("Aquarius+ started");
-    uint64_t start = COMClockMicroseconds(),frames = 0;                             // Frame n is due at start + n x 1001/60 ms.
-    uint64_t lastDrawn = 0;
     while (COMAppRunning()) {
-        uint64_t now = COMClockMicroseconds();
-        uint64_t due = start + frames * AQ_FRAME_NUMERATOR / (AQ_FRAME_DIVISOR * (speed == 0 ? 1 : speed));
-        if (speed == 0 || now >= due) {
-            uint64_t late = (speed == 0) ? 0 : now - due;
-            if (late > 200000) { start = now;frames = 0;late = 0; }                 // Too far behind : start again from here.
-            bool draw = late < AQ_FRAME_NUMERATOR / AQ_FRAME_DIVISOR;               // A frame behind : don't draw this one.
-            if (speed != 1) draw = now - lastDrawn >= 16000;                        // Faster : only those that will be seen.
-            if (draw) lastDrawn = now;
-            AQRunFrame(draw);
-            frames++;
-            if (framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;
-        }
+        CTLUpdate();                                                                // Commands from the PC
+        if (AQUpdate() && framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;
         COMUpdate();
     }
+    if (pictureFile != NULL && !_SavePicture()) return 1;
     return 0;
 }

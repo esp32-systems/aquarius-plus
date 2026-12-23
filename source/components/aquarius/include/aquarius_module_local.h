@@ -25,3 +25,13 @@ uint8_t AQKeyboardRead(uint8_t rows);                                           
 uint8_t AQKeyBufferRead(void);                                                      // $FA
 uint8_t AQKeyBufferPeek(void);
 void AQKeyBufferClear(void);
+
+void AQSoundReset(void);
+void AQSoundWrite(int chip,bool number,uint8_t data);                               // $F6-$F9
+uint8_t AQSoundRead(int chip);
+void AQSoundDAC(uint8_t data);                                                      // $EC
+void AQSoundBeeper(bool on);                                                        // $FC
+void AQSoundAdvance(int cycles);                                                    // The time, in T-states at 3.58MHz
+bool AQSoundIsBusy(void);
+
+void AQCountCycles(int cycles);

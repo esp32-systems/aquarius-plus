@@ -3,8 +3,8 @@
 # *******************************************************************************************
 #
 #       Name :      control.py
-#       Purpose :   Control the C65 emulator (on the board, or the runtime) from the PC.
-#       Date :      11th December 2026
+#       Purpose :   Control the Aquarius+ emulator (on the board, or the PC) from the PC.
+#       Date :      23rd December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
 # *******************************************************************************************
@@ -13,17 +13,16 @@
 #       It talks to the control part (components/control) over the board's USB-C port, or the
 #       runtime's TCP port (make run ARGS=-control). The board's log is off while it does.
 #
-#       Files on the storage (SD card) can be listed, copied, renamed and deleted ; so can
-#       files in a D81 disk image on it, which this script reads and writes itself, a sector
-#       at a time. Disks can be made, put in a drive and taken out. Text can be typed, the
-#       screen read, the CPU's registers and memory read and changed, and programs loaded.
+#       Files on the storage (SD card) can be listed, copied, renamed and deleted. The machine
+#       can be reset, stopped and run for a number of frames, its registers, memory and ports
+#       read and changed, programs loaded, and the display saved.
 #
 #       Run with no arguments, or -h, for the commands. Needs pyserial for the board.
 #
 # *******************************************************************************************
 # *******************************************************************************************
 
-import argparse,os,re,socket,sys,time
+import argparse,os,re,socket,struct,sys,time,zlib
 
 DEFAULT_PORT = "COM3" if os.name == "nt" else "/dev/ttyACM0"
 RUNTIME_PORT = "tcp:localhost:6565"
@@ -101,12 +100,12 @@ class Link:
                     line = self._ReadLine(end - time.time())
                 except ControlError:
                     break
-                if line.startswith("OK C65CONTROL"):
+                if line.startswith("OK AQPLUSCONTROL"):
                     time.sleep(0.05)                                            # Anything after it : discard.
                     self.buffer = b""
                     self._Receive()
                     return
-        raise ControlError("The C65 does not answer : is the emulator running ?")
+        raise ControlError("The Aquarius+ does not answer : is the emulator running ?")
 
     #
     #       Send a command, return the reply after OK (or raise its error).
@@ -199,348 +198,168 @@ class Storage:
 
 # *******************************************************************************************
 #
-#                       A D81 disk image, read and written a sector at a time
+#                                       The machine
 #
 # *******************************************************************************************
 
-D81_SIZE = 819200
-DIR_TRACK = 40
+FRAME_RATE = 60000 / 1001                                                       # 59.94 frames a second
+FRAME_CYCLES = 59718.75                                                         # T-states each, at normal speed
 
-def ToPetscii(name):
-    out = bytearray()
-    for c in name.upper()[:16]:
-        out.append(ord(c) if 0x20 <= ord(c) < 0x60 else ord("?"))
-    return bytes(out)
+REGISTERS = ["AF","BC","DE","HL","IX","IY","SP","PC","AF'","BC'","DE'","HL'","I","R","IM","IFF"]
 
-def FromPetscii(data):
-    data = data.rstrip(b"\xA0")
-    text = ""
-    for b in data:
-        if 0x41 <= b <= 0x5A or 0xC1 <= b <= 0xDA:
-            text += chr((b & 0x7F) + 0x20)                                      # (Shown lower case on the PC.)
-        elif 0x20 <= b < 0x60:
-            text += chr(b)
-        else:
-            text += "?"
-    return text
-
-FILE_TYPES = { 0:"DEL",1:"SEQ",2:"PRG",3:"USR",4:"REL",5:"CBM",6:"DIR" }
-
-class D81:
-    def __init__(self,storage,image):
-        self.storage = storage
-        self.image = image
-        self.cache = {}                                                         # 4K blocks read
-        self.dirty = set()                                                      # Sectors changed
-
-    @staticmethod
-    def Offset(track,sector):
-        if not (1 <= track <= 80 and 0 <= sector < 40):
-            raise ControlError("Bad track/sector {0}/{1} in the disk".format(track,sector))
-        return ((track - 1) * 40 + sector) * 256
-
-    def ReadSector(self,track,sector):
-        offset = D81.Offset(track,sector)
-        block = offset // CHUNK
-        if block not in self.cache:
-            data = self.storage.Read(self.image,block * CHUNK,CHUNK)
-            if len(data) != CHUNK:
-                raise ControlError("{0} is not a D81 disk image".format(self.image))
-            self.cache[block] = bytearray(data)
-        start = offset % CHUNK
-        return self.cache[block][start:start+256]
-
-    def WriteSector(self,track,sector,data):
-        assert len(data) == 256
-        self.ReadSector(track,sector)
-        offset = D81.Offset(track,sector)
-        start = offset % CHUNK
-        self.cache[offset // CHUNK][start:start+256] = data
-        self.dirty.add(offset // 256)
-
-    def Flush(self):                                                            # Write the changed sectors.
-        sectors = sorted(self.dirty)
-        while sectors:
-            first = sectors.pop(0)
-            count = 1
-            while (sectors and sectors[0] == first + count                      # (A run stops at the end of its
-                    and sectors[0] % (CHUNK // 256) != 0):                      # block : the next is another's.)
-                sectors.pop(0)
-                count += 1
-            offset = first * 256
-            block = self.cache[offset // CHUNK]
-            start = offset % CHUNK
-            self.storage.Write(self.image,offset,bytes(block[start:start+count*256]))
-        self.dirty = set()
-
-    @staticmethod
-    def Blank(name,ident):                                                      # A new, formatted, image
-        disk = bytearray(D81_SIZE)
-        header = bytearray(256)
-        header[0:3] = bytes([DIR_TRACK,3,0x44])
-        header[4:20] = ToPetscii(name).ljust(16,b"\xA0")
-        header[20:22] = b"\xA0\xA0"
-        header[22:24] = ToPetscii(ident).ljust(2,b"0")[:2]
-        header[24:29] = b"\xA0" + b"3D" + b"\xA0\xA0"
-        disk[D81.Offset(DIR_TRACK,0):D81.Offset(DIR_TRACK,0)+256] = header
-        for side in range(2):
-            bam = bytearray(256)
-            bam[0:2] = bytes([DIR_TRACK,2]) if side == 0 else bytes([0,0xFF])
-            bam[2:4] = b"\x44\xBB"
-            bam[4:6] = header[22:24]
-            bam[6:8] = b"\xC0\x00"
-            for t in range(40):
-                track = side * 40 + t + 1
-                entry = 0x10 + t * 6
-                if track == DIR_TRACK:
-                    bam[entry:entry+6] = bytes([36,0xF0,0xFF,0xFF,0xFF,0xFF])
-                else:
-                    bam[entry:entry+6] = bytes([40,0xFF,0xFF,0xFF,0xFF,0xFF])
-            o = D81.Offset(DIR_TRACK,1 + side)
-            disk[o:o+256] = bam
-        o = D81.Offset(DIR_TRACK,3)
-        disk[o:o+2] = b"\x00\xFF"
-        return bytes(disk)
-
-    #
-    #       The block availability map.
-    #
-    def _BamEntry(self,track):
-        sector = 1 if track <= 40 else 2
-        return sector,0x10 + ((track - 1) % 40) * 6
-
-    def IsFree(self,track,sector):
-        bs,entry = self._BamEntry(track)
-        bam = self.ReadSector(DIR_TRACK,bs)
-        return (bam[entry + 1 + sector // 8] & (1 << (sector % 8))) != 0
-
-    def SetFree(self,track,sector,free):
-        bs,entry = self._BamEntry(track)
-        bam = self.ReadSector(DIR_TRACK,bs)
-        bit = 1 << (sector % 8)
-        was = (bam[entry + 1 + sector // 8] & bit) != 0
-        if was == free:
-            return
-        if free:
-            bam[entry + 1 + sector // 8] |= bit
-            bam[entry] += 1
-        else:
-            bam[entry + 1 + sector // 8] &= ~bit & 0xFF
-            bam[entry] -= 1
-        self.WriteSector(DIR_TRACK,bs,bam)
-
-    def FreeBlocks(self):
-        total = 0
-        for track in range(1,81):
-            if track != DIR_TRACK:
-                bs,entry = self._BamEntry(track)
-                total += self.ReadSector(DIR_TRACK,bs)[entry]
-        return total
-
-    def Allocate(self,near = None):                                             # A free sector, nearest the directory
-        order = []
-        for distance in range(1,41):
-            for track in (DIR_TRACK - distance,DIR_TRACK + distance):
-                if 1 <= track <= 80:
-                    order.append(track)
-        if near is not None and near in order:                                  # Carry on in the same track
-            order.remove(near)
-            order.insert(0,near)
-        for track in order:
-            bs,entry = self._BamEntry(track)
-            if self.ReadSector(DIR_TRACK,bs)[entry] == 0:
-                continue
-            for sector in range(40):
-                if self.IsFree(track,sector):
-                    self.SetFree(track,sector,False)
-                    return track,sector
-        raise ControlError("The disk is full")
-
-    #
-    #       The directory : (track, sector, offset, entry) for each slot.
-    #
-    def Slots(self):
-        track,sector = DIR_TRACK,3
-        seen = set()
-        while track != 0 and (track,sector) not in seen:
-            seen.add((track,sector))
-            data = self.ReadSector(track,sector)
-            for i in range(8):
-                yield track,sector,i * 32,data[i*32:i*32+32]
-            track,sector = data[0],data[1]
-
-    def Files(self):
-        files = []
-        for track,sector,offset,entry in self.Slots():
-            if entry[2] != 0:                                                   # (0 : an empty slot.)
-                files.append({ "name":FromPetscii(entry[5:21]),"raw":bytes(entry[5:21]),
-                               "type":entry[2],"start":(entry[3],entry[4]),
-                               "blocks":entry[30] | (entry[31] << 8),
-                               "slot":(track,sector,offset) })
-        return files
-
-    def Header(self):
-        h = self.ReadSector(DIR_TRACK,0)
-        return FromPetscii(h[4:20]),FromPetscii(h[22:24])
-
-    def Find(self,name):
-        want = ToPetscii(name)
-        for f in self.Files():
-            if f["raw"].rstrip(b"\xA0") == want:
-                return f
-        raise ControlError("{0} is not on the disk".format(name))
-
-    def ReadFile(self,name):
-        f = self.Find(name)
-        data = b""
-        track,sector = f["start"]
-        seen = set()
-        while track != 0:
-            if (track,sector) in seen:
-                raise ControlError("{0} : its sectors loop".format(name))
-            seen.add((track,sector))
-            block = self.ReadSector(track,sector)
-            if block[0] == 0:
-                data += bytes(block[2:block[1]+1])
-            else:
-                data += bytes(block[2:])
-            track,sector = block[0],block[1]
-        return data
-
-    def _Chain(self,start):
-        track,sector = start
-        seen = set()
-        while track != 0 and (track,sector) not in seen:
-            seen.add((track,sector))
-            yield track,sector
-            block = self.ReadSector(track,sector)
-            track,sector = block[0],block[1]
-
-    def DeleteFile(self,name):
-        f = self.Find(name)
-        for track,sector in list(self._Chain(f["start"])):
-            self.SetFree(track,sector,True)
-        track,sector,offset = f["slot"]
-        data = self.ReadSector(track,sector)
-        data[offset + 2] = 0
-        self.WriteSector(track,sector,data)
-
-    def RenameFile(self,old,new):
-        f = self.Find(old)
-        try:
-            self.Find(new)
-            raise ControlError("{0} is already on the disk".format(new))
-        except ControlError as e:
-            if "already" in str(e):
-                raise
-        track,sector,offset = f["slot"]
-        data = self.ReadSector(track,sector)
-        data[offset+5:offset+21] = ToPetscii(new).ljust(16,b"\xA0")
-        self.WriteSector(track,sector,data)
-
-    def _FreeSlot(self):
-        last = None
-        for track,sector,offset,entry in self.Slots():
-            if entry[2] == 0:
-                return track,sector,offset
-            last = (track,sector)
-        track,sector = last                                                     # The directory is full : another sector.
-        for s in range(3,40):
-            if self.IsFree(DIR_TRACK,s):
-                self.SetFree(DIR_TRACK,s,False)
-                data = self.ReadSector(track,sector)
-                data[0],data[1] = DIR_TRACK,s
-                self.WriteSector(track,sector,data)
-                new = bytearray(256)
-                new[1] = 0xFF
-                self.WriteSector(DIR_TRACK,s,new)
-                return DIR_TRACK,s,0
-        raise ControlError("The directory is full")
-
-    def WriteFile(self,name,data,kind = 2):
-        try:
-            self.DeleteFile(name)                                               # Replace it.
-        except ControlError as e:
-            if "not on the disk" not in str(e):
-                raise
-        count = max(1,(len(data) + 253) // 254)
-        if count > self.FreeBlocks():
-            raise ControlError("The disk is full")
-        sectors = []
-        near = None
-        for i in range(count):
-            sectors.append(self.Allocate(near))
-            near = sectors[-1][0]
-        for i,(track,sector) in enumerate(sectors):
-            part = data[i*254:i*254+254]
-            block = bytearray(256)
-            if i == count - 1:
-                block[0],block[1] = 0,len(part) + 1
-            else:
-                block[0],block[1] = sectors[i+1]
-            block[2:2+len(part)] = part
-            self.WriteSector(track,sector,block)
-        track,sector,offset = self._FreeSlot()
-        d = self.ReadSector(track,sector)
-        entry = bytearray(d[offset:offset+32])
-        entry[2:32] = bytes(30)
-        entry[2] = 0x80 | kind
-        entry[3],entry[4] = sectors[0]
-        entry[5:21] = ToPetscii(name).ljust(16,b"\xA0")
-        entry[30],entry[31] = count & 0xFF,count >> 8
-        d[offset+2:offset+32] = entry[2:32]
-        self.WriteSector(track,sector,d)
-
-# *******************************************************************************************
 #
-#                                           Typing
+#       A hand controller's bits, which go to 0. Two directions together are a diagonal, which
+#       has bit 4 as well.
 #
-# *******************************************************************************************
+CONTROLLER = { "down":0x01,"right":0x02,"up":0x04,"left":0x08,
+               "k1":0x40,"k2":0x84,"k3":0xA0,"k4":0x20,"k5":0x82,"k6":0x81 }
 
-SPECIAL_KEYS = {
-    "return":0x0D,"stop":0x03,"home":0x13,"clr":0x93,"del":0x14,"inst":0x94,
-    "down":0x11,"up":0x91,"right":0x1D,"left":0x9D,
-    "f1":0x85,"f2":0x89,"f3":0x86,"f4":0x8A,"f5":0x87,"f6":0x8B,"f7":0x88,"f8":0x8C,
-    "esc":0x1B,"tab":0x09,"help":0x1F
-}
-TYPEABLE = "abcdefghijklmnopqrstuvwxyz0123456789 \":;,.=+-*/()!$<>?#%&'@[]^"
+PORT_NAMES = ["VCTRL","VSCRX_L","VSCRX_H","VSCRY","VSPRSEL","VSPRX_L","VSPRX_H","VSPRY","VSPRIDX","VSPRATTR",
+              "VPALSEL","VPALDATA","VLINE","VIRQLINE","IRQMASK","IRQSTAT","BANK0","BANK1","BANK2","BANK3",
+              "ESPCTRL","ESPDATA","PSG1DATA","PSG1ADDR","PSG2DATA","PSG2ADDR","KEYBUF","SYSCTRL","CASSETTE",
+              "VSYNC","PRINTER","KEYBOARD"]
 
-def TypeBytes(text):
-    out = bytearray()
-    for part in re.split(r"(\{[a-z0-9]+\})",text.replace("\\n","\n")):
-        if part.startswith("{") and part.endswith("}") and part[1:-1].lower() in SPECIAL_KEYS:
-            out.append(SPECIAL_KEYS[part[1:-1].lower()])
+def ControllerByte(text):
+    value,directions = 0xFF,0
+    for name in text.lower().split("+"):
+        if name in ("none",""):
             continue
-        for c in part:
-            if c == "\n":
-                out.append(0x0D)
-            elif c.lower() in TYPEABLE:
-                out.append(ord(c.lower()))
-            else:
-                raise ControlError("Can't type {0!r}".format(c))
-    return bytes(out)
+        if name not in CONTROLLER:
+            raise ControlError("No button {0} : {1}".format(name," ".join(CONTROLLER)))
+        value &= ~CONTROLLER[name]
+        if CONTROLLER[name] < 0x10:
+            directions += 1
+    return value & (0xEF if directions == 2 else 0xFF)
 
-def ScreenText(reply):
-    columns,rows,data = reply.split(" ")
-    columns,rows = int(columns,16),int(rows,16)
-    codes = bytes.fromhex(data)
-    lines = []
-    for r in range(rows):
-        line = ""
-        for c in codes[r*columns:(r+1)*columns]:
-            c &= 0x7F                                                           # (Not reversed.)
-            if c == 0:
-                line += "@"
-            elif c <= 26:
-                line += chr(c + 64)
-            elif c < 32:
-                line += "[\\]^_"[c - 27]
-            elif c < 64:
-                line += chr(c)
-            else:
-                line += "."
-        lines.append(line.rstrip())
-    return lines
+#
+#       Keys, by name, as their USB codes. SHIFT, CTRL, ALT and WIN are bits of a byte.
+#
+KEYS = { "return":0x28,"enter":0x28,"esc":0x29,"backspace":0x2A,"tab":0x2B,"space":0x2C,"-":0x2D,"=":0x2E,
+         "[":0x2F,"]":0x30,"\\":0x31,";":0x33,"'":0x34,"`":0x35,",":0x36,".":0x37,"/":0x38,"caps":0x39,
+         "print":0x46,"scroll":0x47,"pause":0x48,"insert":0x49,"home":0x4A,"pageup":0x4B,"delete":0x4C,
+         "end":0x4D,"pagedown":0x4E,"right":0x4F,"left":0x50,"down":0x51,"up":0x52,"0":0x27 }
+KEYS.update({ chr(97 + i):4 + i for i in range(26) })
+KEYS.update({ chr(49 + i):0x1E + i for i in range(9) })
+KEYS.update({ "f{0}".format(i + 1):0x3A + i for i in range(12) })
+MODIFIERS = { "ctrl":0x01,"shift":0x02,"alt":0x04,"win":0x08,"rctrl":0x10,"rshift":0x20,"altgr":0x40 }
+
+def PressKeys(link,text,seconds):                                               # Joined with +
+    modifiers,codes = 0,[]
+    for name in text.lower().split("+"):
+        if name in MODIFIERS:
+            modifiers |= MODIFIERS[name]
+        elif name in KEYS:
+            codes.append(KEYS[name])
+        else:
+            raise ControlError("No key {0} : {1}".format(name," ".join(list(MODIFIERS) + list(KEYS))))
+    link.Command("KEYS","{0:X}".format(modifiers),*([Hex(bytes(codes))] if codes else []))
+    time.sleep(seconds)
+    link.Command("KEYS","0")
+
+def WaitFrames(link,timeout):                                                   # Until RUN's frames are done
+    end = time.time() + timeout
+    while int(link.Command("STATUS").split()[1],16) != 0:
+        if time.time() > end:
+            raise ControlError("The frames took too long")
+        time.sleep(0.02)
+
+#
+#       Memory : as the Z80 sees it, or (page not None) a page of 16K.
+#
+def ReadMemory(link,page,address,count):
+    data = b""
+    while len(data) < count:
+        n = min(CHUNK,count - len(data))
+        where = "{0:X}".format(address + len(data))
+        if page is None:
+            data += bytes.fromhex(link.Command("PEEK",where,"{0:X}".format(n)))
+        else:
+            data += bytes.fromhex(link.Command("PAGEREAD","{0:X}".format(page),where,"{0:X}".format(n)))
+    return data
+
+def WriteMemory(link,page,address,data):
+    for offset in range(0,len(data),CHUNK):
+        where = "{0:X}".format(address + offset)
+        if page is None:
+            link.Command("POKE",where,Hex(data[offset:offset+CHUNK]))
+        else:
+            link.Command("PAGEWRITE","{0:X}".format(page),where,Hex(data[offset:offset+CHUNK]))
+
+def Dump(address,data):
+    for i in range(0,len(data),16):
+        row = data[i:i+16]
+        text = "".join(chr(b) if 0x20 <= b < 0x7F else "." for b in row)
+        print("{0:04X}  {1:<48} {2}".format(address + i," ".join("{0:02X}".format(b) for b in row),text))
+
+#
+#       The display, as rows of red, green and blue bytes, and saved as a PNG.
+#
+def Picture(link):
+    rows = []
+    for y in range(720):
+        reply = link.Command("LINE","{0:X}".format(y))
+        if reply == "=":
+            rows.append(rows[-1])
+        else:
+            rows.append(b"".join(bytes.fromhex(reply[i+3:i+9]) * int(reply[i:i+3],16) for i in range(0,len(reply),9)))
+    return rows
+
+def SavePNG(name,rows):
+    def Chunk(kind,data):
+        return struct.pack(">I",len(data)) + kind + data + struct.pack(">I",zlib.crc32(kind + data))
+    with open(name,"wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + Chunk(b"IHDR",struct.pack(">IIBBBBB",len(rows[0]) // 3,len(rows),8,2,0,0,0)))
+        f.write(Chunk(b"IDAT",zlib.compress(b"".join(b"\0" + r for r in rows))) + Chunk(b"IEND",b""))
+
+# *******************************************************************************************
+#
+#                               How fast it goes, and what takes the time
+#
+# *******************************************************************************************
+
+def Stats(link):                                                                # us, T-states, us busy, frames, drawn, memory
+    return [int(v,16) for v in link.Command("STATS").split()]
+
+def Tasks(link):                                                                # name : (core, us since the last time)
+    reply = link.Command("TASKS")
+    tasks = {}
+    for item in reply.split(",") if reply != "" else []:
+        name,core,us = item.split(":")
+        tasks[name] = (int(core),int(us,16))
+    return tasks
+
+def Measure(link,seconds,speed,cores):
+    old = int(link.Command("SPEED"),16)
+    paused = link.Command("STATUS").split()[0] == "1"
+    link.Command("RESUME")
+    link.Command("SPEED","{0:X}".format(speed))
+    try:
+        time.sleep(1)                                                           # (Settle.)
+        a = Stats(link);Tasks(link)
+        time.sleep(seconds)
+        b = Stats(link);tasks = Tasks(link)
+    finally:
+        link.Command("SPEED","{0:X}".format(old))
+        if paused:
+            link.Command("PAUSE")
+    us,cycles,busy,frames,drawn = [b[i] - a[i] for i in range(5)]
+    print("{0} for {1:.1f} seconds".format("Flat out" if speed == 0 else "{0} times real speed".format(speed),us / 1e6))
+    print("  Frames          : {0:.1f} a second ({1:.2f} times real speed), {2:.1f} of them drawn".format(
+        frames * 1e6 / us,frames * 1e6 / us / FRAME_RATE,drawn * 1e6 / us))
+    print("  Z80             : {0:.2f}MHz".format(cycles / us))
+    print("  The machine     : {0:.1f}% of core 0, and of the rest, control, USB and waiting".format(busy * 100 / us))
+    print("  Memory free     : {0}K on the chip".format(b[5] // 1024))
+    if cores:
+        if not tasks:
+            print("(The PC has no tasks.)")
+        for core in (0,1,-1):
+            names = sorted((n for n in tasks if tasks[n][0] == core and tasks[n][1] * 1000 > us),key = lambda n: -tasks[n][1])
+            if core == 0 and tasks:
+                print("  Core 0          : main has all but what is shown")
+            for n in names:
+                if n != "main":
+                    print("  {0:<15} : {1:<14} {2:5.1f}%".format("Core {0}".format(core) if core >= 0 else "Either core",
+                          "idle" if n.startswith("IDLE") else n,tasks[n][1] * 100 / us))
 
 # *******************************************************************************************
 #
@@ -557,66 +376,13 @@ def Progress(name,total):
             print(file = sys.stderr)
     return show
 
-UNITS = 4                                                                       # Drives 0-3 : units 8-11
-
-class Controller:
-    def __init__(self,link):
-        self.link = link
-        self.storage = Storage(link)
-
-    def Where(self,drive):                                                      # Image or directory (ending /)
-        reply = self.link.Command("DISK",drive)
-        return bytes.fromhex(reply).decode("latin-1") if reply != "" else "/"
-
-    def Disk(self,drive):                                                       # Image in a drive, or None
-        where = self.Where(drive)
-        return None if where.endswith("/") else where.lstrip("/")
-
-    def OpenD81(self,image):
-        if image is None:
-            image = self.Disk(0)
-            if image is None or not image.lower().endswith(".d81"):
-                raise ControlError("No D81 is in drive 0 : name the image")
-        return D81(self.storage,image)
-
-    def Changed(self,image):                                                    # The C65 must see the change :
-        for drive in range(UNITS):                                              # take the disk out and put it back.
-            if self.Disk(drive) == image.lstrip("/"):
-                self.link.Command("UNMOUNT",drive)
-                time.sleep(0.1)
-                self.link.Command("MOUNT",drive,Name(image))
-
-    def Type(self,text,wait = False,timeout = 30):
-        data = TypeBytes(text)
-        for start in range(0,len(data),200):
-            self.link.Command("TYPE",Hex(data[start:start+200]))
-            self.WaitTyping(timeout)
-        if wait:
-            self.WaitReady(timeout)
-
-    def WaitTyping(self,timeout = 30):
-        end = time.time() + timeout
-        while self.link.Command("STATUS").split()[1] == "1":
-            if time.time() > end:
-                raise ControlError("Typing took too long")
-            time.sleep(0.05)
-
-    def WaitReady(self,timeout = 30):                                           # Until READY. is the last line
-        end = time.time() + timeout
-        last = None
-        while time.time() < end:
-            time.sleep(0.2)
-            try:
-                lines = [l for l in ScreenText(self.link.Command("SCREEN")) if l != ""]
-            except ControlError:
-                continue
-            if lines and lines[-1] == "READY." and lines == last:
-                return
-            last = lines
-        raise ControlError("READY. did not come")
-
 def Number(text):
-    text = text.strip().lower()
+    try:
+        return ReadNumber(text.strip().lower())
+    except ValueError:
+        raise ControlError("Not a number : {0}".format(text)) from None
+
+def ReadNumber(text):
     if text.startswith("$"):
         return int(text[1:],16)
     if text.startswith("0x"):
@@ -626,58 +392,55 @@ def Number(text):
     return int(text,16)
 
 def Main():
-    parser = argparse.ArgumentParser(description = "Control the C65 emulator, on the board or in the runtime.",
+    parser = argparse.ArgumentParser(description = "Control the Aquarius+ emulator, on the board or on the PC.",
         formatter_class = argparse.RawDescriptionHelpFormatter,
         epilog = """commands:
   ls [dir]                      list the storage (SD card)
   get <file> [local]            copy a file from the storage
-  put <local> [file]            copy a file to the storage
-  rm <file>                     delete a file, or an empty directory
+  put <local> ... [file|dir/]   copy a file to the storage, or several into a directory
+  rm <file> ...                 delete files, or empty directories
   mv <old> <new>                rename a file
   mkdir <dir>                   make a directory
 
-  d81 ls [image]                list a disk image (default : the one in drive 0)
-  d81 get [image] <name> [local]   copy a file from a disk (.prg is added)
-  d81 put [image] <local> [name]   copy a file to a disk (a PRG)
-  d81 rm [image] <name>         delete a file on a disk
-  d81 mv [image] <old> <new>    rename a file on a disk
+  reset [cold]                  reset, as the reset key, or as turning it off and on
+  pause / resume                stop and start it
+  run <frames>                  run that many frames (59.94 a second), then pause
+  speed [n]                     show or set the speed : 1-16 times, 0 flat out
+  status                        paused or not, and the frame count
 
-  newdisk <image> [name] [id]   make a new, empty, D81 disk image
-  deldisk <image>               delete a disk image (taking it out of a drive)
-  mount [drive] <image|dir/>    drive 0-3 is unit 8-11 (default 0) : a D64, D71 or D81
-                                image, or a directory (its files, as an SD2IEC)
-  umount [drive]                the drive uses the top directory
-  disks                         show what each drive (unit) is using
+  regs [reg=value ...]          show the Z80's registers, or change them
+                                (AF BC DE HL IX IY SP PC A F B C D E H L I R)
+  peek <address> [count]        show memory, as the Z80 sees it (-p : in a page)
+  poke <address> <byte> ...     change memory (-p : in a page)
+  ports                         the ports $E0-$FF, not changed by reading them
+  out <port> <byte>             write a port
+  joy <1|2> <buttons>           hold a hand controller's buttons, joined with + : up down
+                                left right k1 k2 k3 k4 k5 k6, or none to let go
+  key <keys> ...                press keys, one after another. Those joined with + go
+                                together (ctrl+shift+a) ; scroll is the debugger's
+  load <local> [address] [go]   put a file from the PC in memory (-p : in a page ; default
+                                address 0), and start it there
 
-  type <text>                   type text : {return} {stop} {home} {clr} {del} {inst}
-                                {up} {down} {left} {right} {f1}-{f8} {esc} {tab} {help}
-                                are keys, and \\n is RETURN. -w waits for READY.
-  screen                        show the text screen
-  shot [local]                  the display, as a PPM file (default shot.ppm)
-  regs [reg=value ...]          show the CPU's registers, or change them (A X Y Z B SP PC P)
-  peek <address> [count]        show memory, as the CPU sees it (-p : physical addresses)
-  poke <address> <byte> ...     change memory (-p : physical addresses)
-  load <file.prg> [address]     put a program in memory (from the PC), as DLOAD would
-  run                           type RUN
-  reset                         reset the C65
-  pause / resume                stop and start the C65
+  test <local>                  run a test program (source/tests/machine) from page 32, show
+                                what it prints, and go back to the ROMs. The exit code is its.
+  shot [local]                  save the display, as a PNG file (default shot.png)
+  bench [seconds]               run flat out for a time (default 10) : its speed
+  cores [seconds] [speed]       what each core is doing (default : 10 seconds, real speed)
 
 numbers are hex ($ or 0x may go before them, # for decimal).""")
     parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
-    parser.add_argument("-r","--runtime",action = "store_true",help = "the runtime, at " + RUNTIME_PORT)
-    parser.add_argument("-w","--wait",action = "store_true",help = "type : wait for READY.")
-    parser.add_argument("-p","--physical",action = "store_true",help = "peek, poke : physical addresses")
-    parser.add_argument("-t","--timeout",type = float,default = 30,help = "seconds to wait for READY.")
+    parser.add_argument("-r","--runtime",action = "store_true",help = "the PC version, at " + RUNTIME_PORT)
+    parser.add_argument("-p","--page",help = "peek, poke and load : the page (0-3F), whatever the banks are")
+    parser.add_argument("-t","--timeout",type = float,default = 60,help = "seconds to wait for run")
     parser.add_argument("-v","--verbose",action = "store_true",help = "show the commands sent")
     parser.add_argument("command",nargs = argparse.REMAINDER)
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
         return 0
-    port = args.port or (RUNTIME_PORT if args.runtime else DEFAULT_PORT)
-    link = Link(port,args.verbose)
+    link = Link(args.port or (RUNTIME_PORT if args.runtime else DEFAULT_PORT),args.verbose)
     try:
-        Run(Controller(link),args.command,args)
+        Run(link,args.command,args)
     finally:
         link.Close()
     return 0
@@ -686,181 +449,147 @@ def Need(words,low,high,usage):
     if not low <= len(words) <= high:
         raise ControlError("usage : " + usage)
 
-def Run(c,words,args):
+def Run(link,words,args):
     command,words = words[0].lower(),words[1:]
-    storage = c.storage
+    storage = Storage(link)
+    page = Number(args.page) if args.page is not None else None
     if command == "ls":
         Need(words,0,1,"ls [dir]")
         for name,isDirectory,size in storage.List(words[0] if words else "/"):
-            print("{0:>10}  {1}".format("<DIR>" if isDirectory else size,name + ("/" if isDirectory else "")))
+            print("{0:>10}  {1}".format("<dir>" if isDirectory else size,name))
     elif command == "get":
         Need(words,1,2,"get <file> [local]")
-        local = words[1] if len(words) > 1 else os.path.basename(words[0])
         data = storage.ReadAll(words[0])
+        local = words[1] if len(words) > 1 else os.path.basename(words[0])
         open(local,"wb").write(data)
         print("{0} : {1} bytes".format(local,len(data)))
     elif command == "put":
-        Need(words,1,2,"put <local> [file]")
-        data = open(words[0],"rb").read()
-        name = words[1] if len(words) > 1 else os.path.basename(words[0])
-        storage.WriteAll(name,data,Progress(name,len(data)))
-        c.Changed(name)
-        print("{0} : {1} bytes".format(name,len(data)))
+        Need(words,1,999,"put <local> ... [file|dir/]")
+        target = words.pop() if len(words) > 1 else ""
+        if len(words) > 1 and not target.endswith("/"):
+            raise ControlError("Several files go into a directory : end its name with /")
+        for local in words:
+            name = target + os.path.basename(local) if target == "" or target.endswith("/") else target
+            data = open(local,"rb").read()
+            storage.WriteAll(name,data,Progress(name,len(data)))
+            print("{0} : {1} bytes".format(name,len(data)))
     elif command == "rm":
-        Need(words,1,1,"rm <file>")
-        for drive in range(UNITS):
-            if c.Disk(drive) == words[0].lstrip("/"):
-                c.link.Command("UNMOUNT",drive)
-        storage.Delete(words[0])
+        Need(words,1,999,"rm <file> ...")
+        for name in words:
+            storage.Delete(name)
     elif command == "mv":
         Need(words,2,2,"mv <old> <new>")
         storage.Rename(words[0],words[1])
     elif command == "mkdir":
         Need(words,1,1,"mkdir <dir>")
         storage.MakeDirectory(words[0])
-    elif command == "d81":
-        D81Command(c,words)
-    elif command == "newdisk":
-        Need(words,1,3,"newdisk <image> [name] [id]")
-        name = words[1] if len(words) > 1 else os.path.splitext(os.path.basename(words[0]))[0]
-        ident = words[2] if len(words) > 2 else "00"
-        storage.WriteAll(words[0],D81.Blank(name,ident),Progress(words[0],D81_SIZE))
-        c.Changed(words[0])
-    elif command == "deldisk":
-        Need(words,1,1,"deldisk <image>")
-        if not words[0].lower().endswith((".d81",".d64",".d71")):
-            raise ControlError("{0} is not a disk image".format(words[0]))
-        for drive in range(UNITS):
-            if c.Disk(drive) == words[0].lstrip("/"):
-                c.link.Command("UNMOUNT",drive)
-        storage.Delete(words[0])
-    elif command == "mount":
-        Need(words,1,2,"mount [drive] <image>")
-        drive = int(words[0]) if len(words) == 2 else 0
-        c.link.Command("MOUNT",drive,Name(words[-1]))
-    elif command in ("umount","unmount"):
-        Need(words,0,1,"umount [drive]")
-        c.link.Command("UNMOUNT",int(words[0]) if words else 0)
-    elif command == "disks":
-        for drive in range(UNITS):
-            print("Drive {0} (unit {1}) : {2}".format(drive,drive + 8,c.Where(drive)))
-    elif command == "type":
-        Need(words,1,999,"type <text>")
-        c.Type(" ".join(words),args.wait,args.timeout)
-    elif command == "shot":
-        Need(words,0,1,"shot [local]")
-        local = words[0] if words else "shot.ppm"
-        c.link.Command("SHOT",Name("shot.ppm"))
-        data = storage.ReadAll("shot.ppm")
-        storage.Delete("shot.ppm")
-        open(local,"wb").write(data)
-        print("{0} : {1} bytes".format(local,len(data)))
-    elif command == "screen":
-        for line in ScreenText(c.link.Command("SCREEN")):
-            print(line)
+    elif command == "reset":
+        Need(words,0,1,"reset [cold]")
+        link.Command("RESET","1" if words else "0")
+    elif command == "pause":
+        link.Command("PAUSE")
+    elif command == "resume":
+        link.Command("RESUME")
+    elif command == "run":
+        Need(words,1,1,"run <frames> (decimal)")
+        link.Command("RUN","{0:X}".format(int(words[0])))
+        WaitFrames(link,args.timeout)
+    elif command == "speed":
+        Need(words,0,1,"speed [n]")
+        n = int(link.Command("SPEED",*["{0:X}".format(int(w)) for w in words]),16)
+        print("Flat out" if n == 0 else "{0} times real speed".format(n))
+    elif command == "status":
+        paused,left,frames = link.Command("STATUS").split()
+        print("{0}, {1} frames run".format("Paused" if paused == "1" else "Running",int(frames,16)))
     elif command == "regs":
-        names = ["A","X","Y","Z","B","SP","PC","P"]
         for setting in words:
             if "=" not in setting:
                 raise ControlError("usage : regs [reg=value ...]")
             reg,value = setting.split("=",1)
-            if reg.upper() not in names:
-                raise ControlError("No register {0}".format(reg))
-            c.link.Command("SETREG",reg.upper(),"{0:X}".format(Number(value)))
-        values = c.link.Command("REGS").split()
-        p = int(values[7],16)
-        flags = "".join(f if p & (0x80 >> i) else "." for i,f in enumerate("NVEBDIZC"))
-        print("  ".join("{0}={1}".format(n,v) for n,v in zip(names,values)) + "  " + flags)
+            link.Command("SETREG",reg.upper(),"{0:X}".format(Number(value)))
+        values = link.Command("REGS").split()
+        f = int(values[0],16)
+        flags = "".join(c if f & (0x80 >> i) else "." for i,c in enumerate("SZYHXPNC"))
+        pairs = ["{0}={1}".format(n,v) for n,v in zip(REGISTERS,values)]
+        print("  ".join(pairs[:8]) + "  " + flags)
+        print("  ".join(pairs[8:]))
     elif command == "peek":
         Need(words,1,2,"peek <address> [count]")
         address = Number(words[0])
-        count = Number(words[1]) if len(words) > 1 else 0x40
-        data = b""
-        while len(data) < count:
-            n = min(CHUNK,count - len(data))
-            data += bytes.fromhex(c.link.Command("MEMREAD" if args.physical else "PEEK",
-                                                 "{0:X}".format(address + len(data)),"{0:X}".format(n)))
-        for i in range(0,len(data),16):
-            row = data[i:i+16]
-            text = "".join(chr(b) if 0x20 <= b < 0x7F else "." for b in row)
-            print("{0:05X}  {1:<48} {2}".format(address + i," ".join("{0:02X}".format(b) for b in row),text))
+        Dump(address,ReadMemory(link,page,address,Number(words[1]) if len(words) > 1 else 0x40))
     elif command == "poke":
         Need(words,2,999,"poke <address> <byte> ...")
-        data = bytes(Number(w) & 0xFF for w in words[1:])
-        c.link.Command("MEMWRITE" if args.physical else "POKE","{0:X}".format(Number(words[0])),Hex(data))
+        WriteMemory(link,page,Number(words[0]),bytes(Number(w) & 0xFF for w in words[1:]))
+    elif command == "ports":
+        data = bytes.fromhex(link.Command("PORTS"))
+        for row in range(8):
+            print("   ".join("{0:02X} {1:<9} {2:02X}".format(0xE0 + i,PORT_NAMES[i],data[i]) for i in range(row,32,8)))
+    elif command == "out":
+        Need(words,2,2,"out <port> <byte>")
+        link.Command("OUT","{0:X}".format(Number(words[0])),"{0:X}".format(Number(words[1])))
+    elif command == "joy":
+        Need(words,2,2,"joy <1|2> <buttons>")
+        link.Command("JOY",int(words[0]) - 1,"{0:X}".format(ControllerByte(words[1])))
+    elif command == "key":
+        Need(words,1,999,"key <keys> ...")
+        for keys in words:
+            PressKeys(link,keys,0.08)
+            time.sleep(0.04)
     elif command == "load":
-        Need(words,1,2,"load <file.prg> [address]")
+        go = len(words) > 1 and words[-1] == "go"
+        if go:
+            words.pop()
+        Need(words,1,2,"load <local> [address] [go]")
         data = open(words[0],"rb").read()
-        if len(words) > 1:
-            address = Number(words[1])
-        else:
-            address,data = data[0] | (data[1] << 8),data[2:]
-        for offset in range(0,len(data),CHUNK):
-            c.link.Command("MEMWRITE","{0:X}".format(address + offset),Hex(data[offset:offset+CHUNK]))
-        end = address + len(data)
-        if address == 0x2001:                                                   # BASIC : where it ends.
-            c.link.Command("MEMWRITE","82",Hex(bytes([end & 0xFF,end >> 8])))
-        print("${0:04X}-${1:04X}".format(address,end - 1))
-    elif command == "run":
-        Need(words,0,0,"run")
-        c.Type("run{return}",args.wait,args.timeout)
-    elif command == "reset":
-        c.link.Command("RESET")
-    elif command == "pause":
-        c.link.Command("PAUSE")
-    elif command == "resume":
-        c.link.Command("RESUME")
+        address = Number(words[1]) if len(words) > 1 else 0
+        WriteMemory(link,page,address,data)
+        if go:
+            link.Command("SETREG","PC","{0:X}".format(address))
+        print("${0:04X}-${1:04X}".format(address,address + len(data) - 1))
+    elif command == "test":
+        Need(words,1,1,"test <local>")
+        data = open(words[0],"rb").read()
+        data += bytes(-len(data) % 0x4000)                                      # (The rest of its last page is 0.)
+        link.Command("PAUSE")
+        for n in range(0,len(data),0x4000):
+            WriteMemory(link,0x20 + n // 0x4000,0,data[n:n+0x4000])
+        link.Command("TEST","1")
+        link.Command("RESUME")
+        end = time.time() + args.timeout
+        while True:
+            reply = link.Command("TEST","2").split()
+            if reply[0] != "-" or time.time() > end:
+                break
+            time.sleep(0.1)
+        link.Command("TEST","0")
+        if len(reply) > 1:
+            print(bytes.fromhex(reply[1]).decode("latin-1").replace("\r","").rstrip())
+        if reply[0] == "-":
+            raise ControlError("The test did not end")
+        print("Exit code {0}".format(int(reply[0],16)))
+        sys.exit(int(reply[0],16))
+    elif command == "shot":
+        Need(words,0,1,"shot [local]")
+        local = words[0] if words else "shot.png"
+        SavePNG(local,Picture(link))
+        print(local)
+    elif command == "bench":
+        Need(words,0,1,"bench [seconds]")
+        Measure(link,float(words[0]) if words else 10,0,False)
+    elif command == "cores":
+        Need(words,0,2,"cores [seconds] [speed]")
+        Measure(link,float(words[0]) if words else 10,int(words[1]) if len(words) > 1 else 1,True)
     else:
         raise ControlError("Unknown command {0} (-h for the commands)".format(command))
-
-def D81Command(c,words):
-    if not words:
-        raise ControlError("usage : d81 ls|get|put|rm|mv ...")
-    command,words = words[0].lower(),words[1:]
-    image = None
-    if words and words[0].lower().endswith(".d81"):                             # An image named, or drive 0's
-        image,words = words[0],words[1:]
-    disk = c.OpenD81(image)
-    if command == "ls":
-        Need(words,0,0,"d81 ls [image]")
-        name,ident = disk.Header()
-        print('0 "{0:<16}" {1} 3D'.format(name,ident))
-        for f in disk.Files():
-            print('{0:<5}"{1}"{2:<{3}} {4}'.format(f["blocks"],f["name"],"",16 - len(f["name"]),
-                                                FILE_TYPES.get(f["type"] & 7,"???")))
-        print("{0} BLOCKS FREE.".format(disk.FreeBlocks()))
-    elif command == "get":
-        Need(words,1,2,"d81 get [image] <name> [local]")
-        data = disk.ReadFile(words[0])
-        local = words[1] if len(words) > 1 else words[0].lower() + ".prg"
-        open(local,"wb").write(data)
-        print("{0} : {1} bytes".format(local,len(data)))
-    elif command == "put":
-        Need(words,1,2,"d81 put [image] <local> [name]")
-        data = open(words[0],"rb").read()
-        name = words[1] if len(words) > 1 else os.path.splitext(os.path.basename(words[0]))[0]
-        disk.WriteFile(name,data)
-        disk.Flush()
-        c.Changed(disk.image)
-        print("{0} : {1} blocks".format(name.upper(),max(1,(len(data) + 253) // 254)))
-    elif command == "rm":
-        Need(words,1,1,"d81 rm [image] <name>")
-        disk.DeleteFile(words[0])
-        disk.Flush()
-        c.Changed(disk.image)
-    elif command == "mv":
-        Need(words,2,2,"d81 mv [image] <old> <new>")
-        disk.RenameFile(words[0],words[1])
-        disk.Flush()
-        c.Changed(disk.image)
-    else:
-        raise ControlError("Unknown d81 command {0}".format(command))
 
 if __name__ == "__main__":
     try:
         sys.exit(Main())
     except ControlError as e:
         print("Error :",e,file = sys.stderr)
+        sys.exit(1)
+    except ValueError as e:                                                     # (A count, speed or player.)
+        print("Error : not a number :",e,file = sys.stderr)
         sys.exit(1)
     except (FileNotFoundError,PermissionError) as e:
         print("Error :",e,file = sys.stderr)

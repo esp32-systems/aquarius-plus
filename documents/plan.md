@@ -196,23 +196,23 @@ Each phase ends with it working on the PC **and** built for the board, and from 
 - [x] The frame loop, `VLINE` and `$FD`.
 - [x] The line and vertical blank interrupts.
 - [x] **Done when** a test program checks each memory and interrupt rule above, assembled with `z80asm` and run with `-headless`,
-- [ ] and ZEXDOC and ZEXALL have been run once more in this build.
+- [x] and ZEXDOC and ZEXALL have been run once more in this build.
 
 ### 3. The debugger and control.py
 
 They come early because they are how everything after is tested.
 
-- [ ] **Debugger** : registers, disassembly, memory, step, step over, breakpoint, reset.
-- [ ] **Debugger** : its machine lines, showing the four banks, `SYSCTRL`, `VCTRL`, the line and the interrupts.
-- [ ] **Debugger** : showing video RAM and any RAM page, not only what the Z80 sees.
-- [ ] **control.py**, over the board's USB-C port or TCP port 6565 (`-control`) :
-  - [ ] files : `ls`, `get`, `put`, `rm`, `mv`, `mkdir`
-  - [ ] machine : `reset`, `pause`, `resume`, `run <frames>`, `speed`
-  - [ ] state : `regs`, `peek`, `poke` (as the Z80 sees it, or a page), `ports`
-  - [ ] use : `joy`, `load`
-  - [ ] testing : `shot`, `bench`, `cores`
-- [ ] **Command line** : `-storage`, `-type`, `-run`, `-speed`, `-headless`, `-frames`, `-screenshot`, `-control`, `-debug`.
-- [ ] **Done when** the test program of phase 2 can be loaded, run and checked from `control.py`. `type` and `screen` come in phase 5, when there is something to type into.
+- [x] **Debugger** : registers, disassembly, memory, step, step over, breakpoint, reset.
+- [x] **Debugger** : its machine lines, showing the four banks, `SYSCTRL`, `VCTRL`, the line and the interrupts.
+- [x] **Debugger** : showing video RAM and any RAM page, not only what the Z80 sees.
+- [x] **control.py**, over the board's USB-C port or TCP port 6565 (`-control`) :
+  - [x] files : `ls`, `get`, `put`, `rm`, `mv`, `mkdir`
+  - [x] machine : `reset`, `pause`, `resume`, `run <frames>`, `speed`
+  - [x] state : `regs`, `peek`, `poke` (as the Z80 sees it, or a page), `ports`
+  - [x] use : `joy`, `key`, `load`
+  - [x] testing : `shot`, `test`, `bench`, `cores`
+- [x] **Command line** : `-storage`, `-speed`, `-headless`, `-frames`, `-screenshot`, `-control`, `-debug`. *(`-type` and `-run` are in phase 5, as they need BASIC.)*
+- [x] **Done when** the test program of phase 2 can be loaded, run and checked from `control.py`. `type` and `screen` come in phase 5, when there is something to type into.
 
 ### 4. The ESP32 : messages and files
 
@@ -234,6 +234,7 @@ They come early because they are how everything after is tested.
 - [ ] The palette.
 - [ ] The key matrix (8 x 8, by position).
 - [ ] The keyboard buffer (by character, with auto repeat). It is separate from the matrix, and programs use either.
+- [ ] The command line's `-type` and `-run`.
 - [ ] `control.py`'s `type`, and `screen` (as text, 40 or 80 columns).
 - [ ] **Done when** plusBASIC starts, a typed program runs, and `DIR`, `LOAD`, `SAVE` and `CD` work, on the PC,
 - [ ] and on the board. This is the first real milestone.

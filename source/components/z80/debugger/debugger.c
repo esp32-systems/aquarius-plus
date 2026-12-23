@@ -22,6 +22,8 @@
 //          F2          The disassembly back to the PC
 //          F1          Reset the machine
 //          0-9 A-F     The disassembly's address ; with SHIFT or CTRL, the memory's
+//          F3          The memory is a page of 16K (again : what the Z80 sees)
+//          F4, F6      The page before, and after
 //          TAB         Held, shows the machine's display
 //
 
@@ -35,6 +37,7 @@
 
 DEBUGGERSTATE dbg = {
     .running = true,
+    .page = -1,
     .breakpoint = -1,
     .stepBreakpoint = -1
 };
@@ -42,6 +45,9 @@ DEBUGGERSTATE dbg = {
 uint8_t (*dbgPeek)(uint16_t address) = NULL;
 DBGINFOFUNCTION dbgInfo = NULL;
 static void (*machineReset)(void) = NULL;
+static uint8_t (*pageRead)(int page,uint16_t offset) = NULL;                        // The machine's pages (DBGSetPages())
+static int pageCount = 0,pageShown = 0;
+static void (*idle)(void) = NULL;
 
 static bool startStopped = false,started = false;
 static bool stepRequest = false,resetRequest = false,runRequest = false;
@@ -55,6 +61,26 @@ static bool wasDown[256];
 void DBGSetMachine(uint8_t (*peek)(uint16_t address),DBGINFOFUNCTION info,void (*reset)(void)) {
     dbgPeek = peek;dbgInfo = info;machineReset = reset;
 }
+
+/**
+ * @brief      The machine's memory in pages, for the dump to show.
+ *
+ * @param[in]  read   Reads a page
+ * @param[in]  pages  How many there are
+ * @param[in]  first  The one shown first
+ */
+void DBGSetPages(uint8_t (*read)(int page,uint16_t offset),int pages,int first) {
+    pageRead = read;pageCount = pages;pageShown = first;
+}
+
+/**
+ * @return     A byte for the memory dump.
+ */
+uint8_t DBGReadData(uint16_t address) {
+    return (dbg.page >= 0) ? pageRead(dbg.page,address) : dbgPeek(address);
+}
+
+void DBGSetIdle(void (*function)(void)) { idle = function; }
 
 void DBGStartStopped(void) {
     startStopped = true;
@@ -177,6 +203,12 @@ static void _Keys(void) {
                 changed = true;
             }
         }
+        if (PRESSED(KEY_F3) && pageRead != NULL) {
+            dbg.page = (dbg.page < 0) ? pageShown : -1;changed = true;
+        }
+        if (dbg.page >= 0 && (PRESSED(KEY_F4) || PRESSED(KEY_F6))) {
+            pageShown = dbg.page = (dbg.page + (PRESSED(KEY_F6) ? 1 : pageCount - 1)) % pageCount;changed = true;
+        }
         if (PRESSED(KEY_F2)) { dbg.codeAddress = z80.pc;changed = true; }
         if (PRESSED(KEY_F5) || PRESSED(KEY_ESC) || PRESSED(KEY_SCROLLLOCK)) runOnRelease = true;
         if (runOnRelease && !keys[KEY_F5] && !keys[KEY_ESC] && !keys[KEY_SCROLLLOCK]) {
@@ -243,6 +275,7 @@ int DBGExecute(int cycles) {
         }
         if (!COMAppRunning()) return done;                                          // Closed : let the application end.
         COMUpdate();
+        if (idle != NULL) idle();
         _Keys();
         if (COMClock() - lastDraw >= 100) _Redraw();
     }

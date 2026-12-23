@@ -12,7 +12,9 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phase 1, the framework, is finished : an empty machine (a Z80 with no memory) opens a window on the PC, and starts on the board. Phase 2, the machine, is next.
+- Phases 1 to 3 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py`. The machine test passes on the PC and the board, and ZEXDOC and ZEXALL pass on the PC.
+- The boot ROM runs, and waits for the ESP32, which is phase 4 and next. So nothing starts yet, and the display is a border.
+- The two AYs and the DAC are written, but not tested until phase 7. The video's drawing is written, but not tested until phases 5 and 6.
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
 
@@ -22,6 +24,9 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 make -C source/aquarius emulator             build it for the PC, as build/aquarius
 run/aquarius.sh [options]                    run it (build/aquarius --help)
 make -C source/aquarius upload               build it, and write it to the board (/dev/ttyACM0)
+python3 source/scripts/control.py -h          control it, on the board (or -r, the PC's with -control)
+make -C source/tests/machine                 the machine's test, on the PC
+python3 source/scripts/control.py test source/tests/machine/build/machine.bin      the same, on the board
 python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
 ```
 
@@ -35,7 +40,7 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 - **Only the owner's own code is copied**, from the projects in `/aux/claude`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plan.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
 - Go from one phase to the next without stopping.
-- **Tick each part of `plan.md` as it is done**, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
+- **Tick each part of `plan.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
 - Commit at sensible points, to the local repository. Commit messages : `Part : what changed`, then why.
 - Source files start with the boxed header (Name, Purpose, Date, Author). The style is the C65's : comments aligned in a column, `/** @brief */` on functions. New code is commented.
 - Documents are in short plain sentences, with " : " before an explanation. If something the user can see changes, change its document.
@@ -44,4 +49,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 2.
+All of `plan.md` from phase 4.

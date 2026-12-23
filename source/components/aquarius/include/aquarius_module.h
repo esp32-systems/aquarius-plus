@@ -38,7 +38,39 @@ uint8_t AQReadPage(int page,uint16_t offset);                                   
 void AQWritePage(int page,uint16_t offset,uint8_t data);
 uint8_t AQPeekPort(int port);                                                       // A port, with no side effects
 void AQWritePort(int port,uint8_t data);
+int AQGetBank(int bank);                                                            // $F0-$F3
 void AQSetCartridge(const uint8_t *data,int size);                                  // 8K, 16K or more ; NULL for none
 
+void AQStartLoadedTest(void);                                                       // The same, already in page 32 (control.py)
+void AQEndTest(void);
+const char *AQGetTestOutput(int *exitCode,int *length);
 void AQStartTest(const uint8_t *data,int size);                                     // Run a test program, not the ROMs.
 int AQGetSpeed(void);                                                               // The Z80 is this many times 3.58MHz.
+
+//
+//      Running in real time (aquarius_run.c)
+//
+#define AQ_MAX_SPEED        (16)
+
+typedef struct _AQSTATISTICS {                                                      // Since it started
+    uint64_t cycles;                                                                // T-states run
+    uint64_t busy;                                                                  // Microseconds running the machine
+    uint32_t frames,drawn;
+} AQSTATISTICS;
+
+bool AQUpdate(void);                                                                // Run a frame, if it is time to
+void AQSetSpeed(int times);                                                         // Times real speed, 0 for flat out
+int AQGetRunSpeed(void);
+void AQPause(bool on);
+bool AQIsPaused(void);
+void AQRunFrames(uint32_t frames);                                                  // Run these, then pause.
+uint32_t AQFramesLeft(void);
+void AQDrawNextFrame(void);
+const AQSTATISTICS *AQGetStatistics(void);
+
+//
+//      Sound (aquarius_sound.c), and the hand controllers, which are on its ports
+//
+void AQSoundRender(int16_t *stereo,int frames);                                     // For SNDSetSource()
+void AQSetController(int n,uint8_t data);                                           // 0 bits for what is pressed
+void AQHoldController(int n,uint8_t data);                                          // The same, as well (control.py)

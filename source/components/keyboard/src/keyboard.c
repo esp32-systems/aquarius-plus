@@ -196,3 +196,18 @@ bool KBDIsKeyDown(uint8_t key) {
 bool KBDIsUSBKeyDown(uint8_t usbCode) {
     return usbDown[usbCode];
 }
+
+/**
+ * @brief      Hold keys, as if a keyboard had said so. They stay until this is called again, or
+ *             a real keyboard's keys change.
+ *
+ * @param[in]  modifierBits  Modifier byte of a USB report
+ * @param[in]  codes         USB codes of the other keys
+ * @param[in]  count         How many, 6 at most
+ */
+void KBDHoldKeys(uint8_t modifierBits,const uint8_t *codes,int count) {
+    uint8_t packet[8] = { modifierBits };
+    for (int i = 0;i < count && i < 6;i++) packet[2+i] = codes[i];
+    USBREPORT report = { .type = 'K',.data = packet,.length = 8 };
+    _KBDProcessReport(&report);
+}

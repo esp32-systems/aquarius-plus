@@ -19,6 +19,7 @@
 //          Rows 9-11, columns 34-39    Interrupts (IFF1, halted), the breakpoint
 //          Rows 13-15                  The machine's lines (the banks, the video's
 //                                      control, the line), cycles
+//          Row 16                      The page the memory is, if it isn't what the Z80 sees
 //          Rows 17-24                  Memory from the data address
 //
 
@@ -113,12 +114,16 @@ void DBGDrawScreen(void) {
     _Text(23,15,"CY",DBG_ADDRESS,DBG_BACKGROUND);
     _Hex(27,15,(uint32_t)z80.totalCycles,8,DBG_DATA,DBG_BACKGROUND);
 
+    if (dbg.page >= 0) {                                                            // Which page the memory is
+        snprintf(buffer,sizeof(buffer),"Page %d",dbg.page);
+        _Text(0,CODE_LINES,buffer,DBG_HIGHLIGHT,DBG_BACKGROUND);
+    }
     a = dbg.dataAddress;                                                            // Memory, centred.
     for (int row = CODE_LINES+1;row < CODE_LINES+1+MEMORY_LINES;row++) {
         workShift[row] = (GRID_WIDTH - 2 * LEFT_MARGIN - MEMORY_WIDTH) * CELL_WIDTH / 2;
         _Hex(0,row,a,4,DBG_ADDRESS,DBG_BACKGROUND);
         for (int col = 0;col < 8;col++) {
-            uint8_t c = dbgPeek(a);
+            uint8_t c = DBGReadData(a);
             _Hex(5+col*3,row,c,2,DBG_DATA,DBG_BACKGROUND);
             char ch[2] = { (char)((c >= 0x20 && c < 0x7F) ? c : '.'),'\0' };
             _Text(30+col,row,ch,DBG_DATA,DBG_BACKGROUND);

@@ -16,12 +16,14 @@ typedef struct _DebuggerState {
     bool showing;                                                                   // The debugger screen is shown
     uint16_t codeAddress;                                                           // Top of the disassembly
     uint16_t dataAddress;                                                           // Start of the memory dump
+    int page;                                                                       // The memory dump's page, -1 as the Z80 sees
     int breakpoint;                                                                 // The breakpoint (F9), -1 none
     int stepBreakpoint;                                                             // Where step over stops, -1 none
 } DEBUGGERSTATE;
 
 extern DEBUGGERSTATE dbg;
 extern uint8_t (*dbgPeek)(uint16_t address);                                        // Read memory, no side effects
+uint8_t DBGReadData(uint16_t address);                                              // For the dump : the page, or as the Z80
 extern DBGINFOFUNCTION dbgInfo;                                                     // The machine's lines
 
 //

@@ -36,3 +36,4 @@ APIX uint8_t KBDGetKey(void);
 APIX bool KBDIsKeyAvailable(void);
 APIX bool KBDIsKeyDown(uint8_t key);
 APIX bool KBDIsUSBKeyDown(uint8_t usbCode);
+void KBDHoldKeys(uint8_t modifierBits,const uint8_t *codes,int count);              // As if a keyboard did (control.py)
