@@ -15,7 +15,7 @@
 #
 # *******************************************************************************************
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage z80 aqvideo ay8910 esp32 aquarius control)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage z80 aqvideo ay8910 network esp32 aquarius control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
@@ -61,7 +61,7 @@ idf_component_register(
     SRCS ${LIBRARY_SOURCES}
     INCLUDE_DIRS ${LIBRARY_INCLUDES}
     LDFRAGMENTS linker.lf                                                           # (See there : the CPU clock switch.)
-    REQUIRES esp_timer esp_driver_usb_serial_jtag esp_driver_i2c esp_driver_gpio esp_lcd esp_hw_support esp_mm heap usb esp_driver_i2s esp_codec_dev fatfs sdmmc esp_driver_sdmmc
+    REQUIRES pthread lwip esp_timer esp_driver_usb_serial_jtag esp_driver_i2c esp_driver_gpio esp_lcd esp_hw_support esp_mm heap usb esp_driver_i2s esp_codec_dev fatfs sdmmc esp_driver_sdmmc
 )
 
 target_compile_definitions(${COMPONENT_LIB} PUBLIC DEBUG)

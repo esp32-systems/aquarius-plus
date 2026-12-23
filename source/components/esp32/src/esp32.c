@@ -32,6 +32,7 @@ enum {
 
 static uint8_t *message = NULL;                                                     // As much of it as has come
 static int messageLength = 0;
+static uint8_t lateMessage;                                                         // The message the network is doing
 static uint8_t *reply = NULL;                                                       // The reply waiting, and how much
 static int replyStart = 0,replyLength = 0;                                          // has been read
 
@@ -105,21 +106,29 @@ static void _DateTime(int type) {
 }
 
 /**
- * @brief      READ : the size is before the data, so leave room for it.
+ * @brief      The reply to READ, whose data is already there, after the 3 bytes before it.
  */
-static void _Read(int file,int size) {
-    int start = replyLength;
-    if (start + size + 3 > BUFFER_SIZE) size = BUFFER_SIZE - start - 3;             // (Only if other replies weren't read)
-    int count = ESPRead(file,reply + start + 3,size);
+static void _ReplyRead(int count) {
+    if (count == ESP_LATER) return;
     if (count < 0) { ESPReply(count);return; }
     ESPReply(0);ESPReplyWord(count);
     replyLength += count;
 }
 
 /**
+ * @brief      READ : the size is before the data, so leave room for it.
+ */
+static void _Read(int file,int size) {
+    int start = replyLength;
+    if (start + size + 3 > BUFFER_SIZE) size = BUFFER_SIZE - start - 3;             // (Only if other replies weren't read)
+    _ReplyRead(ESPRead(file,reply + start + 3,size));
+}
+
+/**
  * @brief      Reply with an error, or 0 and a number.
  */
 static void _ReplyNumber(int32_t n,bool isLong) {
+    if (n == ESP_LATER) return;
     if (n < 0) { ESPReply(n);return; }
     ESPReply(0);
     if (isLong) ESPReplyLong(n); else ESPReplyWord(n);
@@ -135,9 +144,25 @@ static void _ReplyInfo(const FSOBJECTINFO *info) {
 }
 
 /**
+ * @brief      Reply to a message that had to wait for the network, if that has answered.
+ *
+ * @param[in]  wait  Wait until it does
+ */
+static void _FinishLate(bool wait) {
+    int result;
+    if (!ESPLateResult(wait,&result,reply + replyLength + 3)) return;
+    if (lateMessage == OPEN) ESPReply(result);
+    if (lateMessage == READ) _ReplyRead(result);
+    if (lateMessage == WRITE) _ReplyNumber(result,false);
+}
+
+/**
  * @brief      Do the message.
  */
 static void _Execute(void) {
+    if (ESPIsLate() && message[0] != RESET && message[0] != CLOSEALL) _FinishLate(true); // It didn't wait for the reply. (Those
+                                                                                    // two forget it.)
+    lateMessage = message[0];
     const char *text = (const char *)message;
     char path[ESP_PATH_SIZE + 5];
     FSOBJECTINFO info;
@@ -163,7 +188,9 @@ static void _Execute(void) {
         case GETMIDIDATA:                                                           // There is never any.
             ESPReply(0);ESPReplyWord(0);break;
         case OPEN:
-            ESPReply(ESPOpen(message[1],text + 2));break;
+            result = ESPOpen(message[1],text + 2);
+            if (result != ESP_LATER) ESPReply(result);
+            break;
         case CLOSE:
             ESPReply(ESPClose(file));break;
         case READ:
@@ -226,7 +253,12 @@ static void _Execute(void) {
 
 void ESPWriteControl(uint8_t data) { if (data & 0x80) messageLength = 0; }
 
-uint8_t ESPReadControl(void) { return (replyStart < replyLength) ? 1 : 0; }
+uint8_t ESPReadControl(void) {
+    if (ESPIsLate()) _FinishLate(false);
+    return (replyStart < replyLength) ? 1 : 0;
+}
+
+void ESPWaitForReply(void) { if (ESPIsLate()) _FinishLate(true); }
 
 void ESPWriteData(uint8_t data) {
     if (messageLength < BUFFER_SIZE) message[messageLength++] = data;

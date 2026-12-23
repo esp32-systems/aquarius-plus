@@ -21,6 +21,7 @@ bool ESPInitialise(const AQROM *roms);                                          
 void ESPReset(void);                                                                // As its RESET command
 void ESPWriteControl(uint8_t data);                                                 // Port $F4
 uint8_t ESPReadControl(void);
+void ESPWaitForReply(void);                                                         // If the network has to answer (control.py)
 void ESPWriteData(uint8_t data);                                                    // Port $F5
 uint8_t ESPReadData(void);
 uint8_t ESPPeekData(void);                                                          // The same, but it isn't taken.

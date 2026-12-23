@@ -46,6 +46,14 @@ extern const AQROM *espFiles;                                                   
 
 int ESPMapError(int32_t error);
 bool ESPResolve(const char *name,ESPPLACE *place,char *path);
+//
+//      Opening, reading and writing on the network return ESP_LATER. Then ESPLateResult() gives the
+//      result, once it is known.
+//
+#define ESP_LATER           (-1000)
+bool ESPIsLate(void);
+bool ESPLateResult(bool wait,int *result,uint8_t *data);
+
 int ESPOpen(int flags,const char *name);
 int ESPClose(int n);
 int ESPRead(int n,uint8_t *data,int size);

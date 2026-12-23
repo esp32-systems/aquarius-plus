@@ -289,8 +289,8 @@ The rules, from the firmware :
 
 The parts :
 
-- [ ] Requests done away from the machine, in a thread on the PC and a task on core 1 on the board, so a slow server doesn't stop the emulator. The Z80 sees the reply arrive late, as on a real one.
-- [ ] `tcp://` on the PC, with sockets.
+- [x] Requests done away from the machine, in a thread on the PC and a task on core 1 on the board, so a slow server doesn't stop the emulator. The Z80 sees the reply arrive late, as on a real one.
+- [x] `tcp://` on the PC, with sockets.
 - [ ] `http://` and `https://` on the PC, with the system's libcurl. If it isn't there when building, they return an error.
 - [ ] The board's Ethernet : started, an address from DHCP, the cable in or out, all without delaying the start.
 - [ ] `tcp://` on the board.

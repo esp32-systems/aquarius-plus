@@ -18,6 +18,7 @@
 #include <strings.h>
 #include "esp32_module_local.h"
 #include "storage_module.h"
+#include "network_module.h"
 
 #define MAX_FILES       (10)
 
@@ -28,11 +29,14 @@ static struct {                                                                 
     bool open;
     int32_t handle;                                                                 // The storage's
     bool reads,writes;
+    bool isNetwork;                                                                 // Then handle is the network's.
     const AQROM *builtIn;                                                           // For esp: , the file and where it is
     int32_t position;                                                               // up to
 } files[MAX_FILES];
 
 const AQROM *espFiles = NULL;
+static NETREQUEST *late = NULL;                                                     // The network hasn't answered this,
+static int lateFile;                                                                // which is for this file.
 
 /**
  * @brief      The ESP32's error for one of the storage's, or 0 if there isn't one.
@@ -124,6 +128,42 @@ static const AQROM *_FindBuiltIn(const char *path) {
 // *******************************************************************************************
 
 /**
+ * @brief      Ask the network for something. There can only be one at a time, as the ESP32 does one
+ *             message at a time.
+ *
+ * @return     ESP_LATER, or an error
+ */
+static int _Ask(NETACTION action,int n,const void *data,int size) {
+    late = NETAsk(action,files[n].handle,data,size);
+    lateFile = n;
+    return (late == NULL) ? ESPERR_OTHER : ESP_LATER;
+}
+
+bool ESPIsLate(void) { return late != NULL; }
+
+/**
+ * @brief      The result of what returned ESP_LATER.
+ *
+ * @param[in]  wait    Wait for it
+ * @param      result  What ESPOpen(), ESPRead() or ESPWrite() would have returned
+ * @param      data    What was read goes here
+ *
+ * @return     false if it isn't known yet.
+ */
+bool ESPLateResult(bool wait,int *result,uint8_t *data) {
+    if (wait) NETWait(late);
+    if (!NETIsDone(late)) return false;
+    *result = late->result;
+    if (late->action == NET_OPEN && *result >= 0) {
+        files[lateFile].open = true;files[lateFile].handle = *result;
+        *result = lateFile;
+    }
+    if (late->action == NET_READ && *result > 0) memcpy(data,late->data,*result);
+    NETForget(late);late = NULL;
+    return true;
+}
+
+/**
  * @brief      OPEN
  *
  * @param[in]  flags  Bits 0-1 : 0 read, 1 write, 2 both ; and OPEN_ values
@@ -140,8 +180,13 @@ int ESPOpen(int flags,const char *name) {
     int access = flags & 3;
     if (access == 3) return ESPERR_PARAMETER;
     if (!ESPResolve(name,&place,path)) return ESPERR_NOTFOUND;
-    if (place == PLACE_NETWORK) return ESPERR_OTHER;
-    files[n].builtIn = NULL;
+    files[n].builtIn = NULL;files[n].isNetwork = false;
+    if (place == PLACE_NETWORK) {
+        bool isTCP = strncasecmp(path,"tcp://",6) == 0;                             // (Which ignores the flags)
+        if (!isTCP && flags != 0) return ESPERR_OTHER;
+        files[n].isNetwork = files[n].reads = files[n].writes = true;
+        return _Ask(NET_OPEN,n,path,strlen(path) + 1);
+    }
     if (place == PLACE_BUILTIN) {                                                   // These can only be read, whatever the flags.
         if ((files[n].builtIn = _FindBuiltIn(path)) == NULL) return ESPERR_NOTFOUND;
         files[n].open = files[n].reads = true;files[n].writes = false;files[n].position = 0;
@@ -166,6 +211,11 @@ int ESPClose(int n) {
     if (!_IsOpen(n)) return ESPERR_PARAMETER;
     files[n].open = false;
     if (files[n].builtIn != NULL) return 0;
+    if (files[n].isNetwork) {                                                       // There is no need to wait for this.
+        NETREQUEST *r = NETAsk(NET_CLOSE,files[n].handle,NULL,0);
+        if (r != NULL) NETForget(r);
+        return 0;
+    }
     int32_t error = FSClose(files[n].handle);
     return (error < 0) ? ESPMapError(error) : 0;
 }
@@ -183,6 +233,7 @@ int ESPRead(int n,uint8_t *data,int size) {
         files[n].position += size;
         return size;
     }
+    if (files[n].isNetwork) return _Ask(NET_READ,n,NULL,size);
     int32_t count = FSRead(files[n].handle,data,size);
     return (count < 0) ? ESPMapError(count) : count;
 }
@@ -190,12 +241,14 @@ int ESPRead(int n,uint8_t *data,int size) {
 int ESPWrite(int n,const uint8_t *data,int size) {
     if (!_IsOpen(n)) return ESPERR_PARAMETER;
     if (!files[n].writes) return files[n].builtIn != NULL ? ESPERR_PROTECTED : ESPERR_OTHER;
+    if (files[n].isNetwork) return _Ask(NET_WRITE,n,data,size);
     int32_t count = FSWrite(files[n].handle,(void *)data,size);
     return (count < 0) ? ESPMapError(count) : count;
 }
 
 int32_t ESPTell(int n) {
     if (!_IsOpen(n)) return ESPERR_PARAMETER;
+    if (files[n].isNetwork) return ESPERR_OTHER;
     if (files[n].builtIn != NULL) return files[n].position;
     int32_t position = FSTell(files[n].handle);
     return (position < 0) ? ESPMapError(position) : position;
@@ -214,6 +267,7 @@ static int32_t _Size(int n) { return (files[n].builtIn != NULL) ? (int32_t)files
  */
 int32_t ESPSeek(int n,int32_t offset,int from) {
     if (!_IsOpen(n) || from > 2) return ESPERR_PARAMETER;
+    if (files[n].isNetwork) return ESPERR_OTHER;
     if (from == 1) offset += ESPTell(n);
     if (from == 2) offset += _Size(n);
     if (offset < 0) offset = 0;
@@ -234,7 +288,7 @@ int32_t ESPSeek(int n,int32_t offset,int from) {
  */
 int ESPReadLine(int n,char *text,int size) {
     if (!_IsOpen(n)) return ESPERR_PARAMETER;
-    if (!files[n].reads) return ESPERR_OTHER;
+    if (!files[n].reads || files[n].isNetwork) return ESPERR_OTHER;
     int32_t start = ESPTell(n);
     int count = (size > 1) ? ESPRead(n,(uint8_t *)text,size - 1) : 0;
     if (count < 0) return count;
@@ -250,6 +304,7 @@ int ESPReadLine(int n,char *text,int size) {
  * @brief      Close everything open.
  */
 void ESPCloseAll(void) {
+    if (late != NULL) { NETForget(late);late = NULL; }
     for (int i = 0;i < MAX_FILES;i++) if (files[i].open) ESPClose(i);
     ESPCloseDirectories();
 }

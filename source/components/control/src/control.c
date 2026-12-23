@@ -68,6 +68,7 @@
 #include <ctype.h>
 #include "control_module.h"
 #include "aquarius_module.h"
+#include "esp32_module.h"
 #include "keyboard_module.h"
 #include "aqvideo_module.h"
 #include "sound_module.h"
@@ -340,6 +341,7 @@ static void _ESP32(void) {
     while (AQPeekPort(0xF4) & 1) AQReadPort(0xF5);                                  // (Nothing left from before.)
     AQWritePort(0xF4,0x80);
     for (int i = 0;i < count;i++) AQWritePort(0xF5,data[i]);
+    ESPWaitForReply();
     count = 0;
     while (count < MAX_DATA && (AQPeekPort(0xF4) & 1)) data[count++] = AQReadPort(0xF5);
     _Reply("OK ");
