@@ -531,11 +531,12 @@ void KEEPINRAM(AQRunFrame)(bool draw) {
     for (int line = 0;line < AQV_LINES;line++) {
         AQVStartLine(line);
         Z80SetIRQ(AQVIRQ() && !resetWanted);
-        int parts = AQSoundIsBusy() ? BUSY_PARTS : 1;                               // Samples need finer times than a line.
+        bool busy = AQSoundIsBusy();                                                // Samples need finer times than a line.
+        int parts = busy ? BUSY_PARTS : 1,part32 = (line == AQV_LINES - 1 ? 455 : 910) * (busy ? 8 / BUSY_PARTS : 8);
         for (int part = 0;part < parts;part++) {
-            partCycles += (line == AQV_LINES - 1 ? 455 : 910) * 8 / parts;         // (In 32nds : the last is half a line.)
-            int time = partCycles / 32;                                            // At 3.58MHz
-            partCycles -= time * 32;
+            partCycles += part32;                                                   // (In 32nds : the last is half a line.)
+            int time = partCycles >> 5;                                             // At 3.58MHz
+            partCycles &= 31;
             int speed = AQGetSpeed();                                               // At the speed it is now
             int cycles = time * speed;
             if (speed == AQ_UNLIMITED) {

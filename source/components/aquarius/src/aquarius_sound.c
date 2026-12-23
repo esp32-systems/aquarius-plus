@@ -29,6 +29,7 @@
 #define TICK_TIME       (16)                                                        // and a count of the AYs
 #define DELAY           (FRAME_TIME * 3 / 2)                                        // How far behind it is at least,
 #define MOST_DELAY      (FRAME_TIME * 4)                                            // and at most, before a block's worth.
+#define TELL_TIME       (2048)                                                      // How often the sound is told the time
 #define QUEUE_SIZE      (4096)                                                      // (A power of 2)
 
 enum { TO_AY1 = 0,TO_AY2 = 16,TO_DAC = 32,TO_BEEPER = 33 };                         // What a write is to (+ the register)
@@ -38,7 +39,8 @@ typedef struct { uint32_t time;uint8_t to,data; } SOUNDWRITE;
 static SOUNDWRITE queue[QUEUE_SIZE];
 static uint32_t head = 0,tail = 0;                                                  // Counts, ever
 static bool overflowed = false;                                                     // It filled : some are lost.
-static uint32_t timeNow = 0;                                                        // The machine's time
+static uint32_t timeHere = 0;                                                       // The machine's time,
+static uint32_t timeNow = 0;                                                        // and as the sound's side knows it
 static uint32_t timeWritten = 0;                                                    // When the DAC or beeper last was
 
 static uint8_t registers[2][16];                                                    // As the Z80 sees them
@@ -63,7 +65,7 @@ static uint32_t positionFraction = 0;
 
 static void _Queue(uint8_t to,uint8_t data) {
     if (head - GET(tail) >= QUEUE_SIZE) { SET(overflowed,true);return; }
-    queue[head % QUEUE_SIZE] = (SOUNDWRITE){ .time = timeNow,.to = to,.data = data };
+    queue[head % QUEUE_SIZE] = (SOUNDWRITE){ .time = timeHere,.to = to,.data = data };
     SET(head,head + 1);
 }
 
@@ -102,25 +104,29 @@ uint8_t AQSoundRead(int chip) {
 }
 
 void AQSoundDAC(uint8_t data) {
-    if (dac != data) { dac = data;timeWritten = timeNow;_Queue(TO_DAC,data); }
+    if (dac != data) { dac = data;timeWritten = timeHere;_Queue(TO_DAC,data); }
 }
 
 void AQSoundBeeper(bool on) {
-    if (beeper != on) { beeper = on;timeWritten = timeNow;_Queue(TO_BEEPER,on); }
+    if (beeper != on) { beeper = on;timeWritten = timeHere;_Queue(TO_BEEPER,on); }
 }
 
 /**
  * @brief      The machine's time has gone on.
  *
  * @param[in]  cycles  T-states at 3.58MHz
+ *             The sound is told every few lines, as that is slow, and it is over a frame behind.
  */
-void KEEPINRAM(AQSoundAdvance)(int cycles) { SET(timeNow,timeNow + cycles); }
+void KEEPINRAM(AQSoundAdvance)(int cycles) {
+    timeHere += cycles;
+    if (timeHere - timeNow >= TELL_TIME) SET(timeNow,timeHere);
+}
 
 /**
  * @return     true if the DAC or beeper has been used in the last two frames, so times need to
  *             be finer than a line.
  */
-bool KEEPINRAM(AQSoundIsBusy)(void) { return timeWritten != 0 && timeNow - timeWritten < FRAME_TIME * 2; }
+bool KEEPINRAM(AQSoundIsBusy)(void) { return timeWritten != 0 && timeHere - timeWritten < FRAME_TIME * 2; }
 
 /**
  * @brief      What is on the hand controller ports.
