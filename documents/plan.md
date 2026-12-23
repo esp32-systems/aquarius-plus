@@ -178,13 +178,13 @@ Each phase ends with it working on the PC **and** built for the board, and from 
 
 ### 1. Framework
 
-- [ ] The C65's framework copied and renamed, without its machine, each file checked to be the owner's.
-- [ ] The Z80 brought in from PV-1000.
-- [ ] The ROMs in `documents/reference/`, and built in.
-- [ ] `hardware.md`, in full, from the facts above.
-- [ ] `sources.md` : where each fact came from.
-- [ ] **Done when** an empty machine opens a window on the PC,
-- [ ] and starts on the board.
+- [x] The C65's framework copied and renamed, without its machine, each file checked to be the owner's.
+- [x] The Z80 brought in from PV-1000.
+- [x] The ROMs in `documents/reference/`, and built in.
+- [x] `hardware.md`, in full, from the facts above.
+- [x] `sources.md` : where each fact came from.
+- [x] **Done when** an empty machine opens a window on the PC,
+- [x] and starts on the board.
 
 ### 2. The machine : Z80, memory and ports
 

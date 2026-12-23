@@ -12,9 +12,20 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- The plan is agreed. Phase 1, the framework, has been started : no phase is finished.
+- Phase 1, the framework, is finished : an empty machine (a Z80 with no memory) opens a window on the PC, and starts on the board. Phase 2, the machine, is next.
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
+
+## Build and run
+
+```
+make -C source/aquarius emulator             build it for the PC, as build/aquarius
+run/aquarius.sh [options]                    run it (build/aquarius --help)
+make -C source/aquarius upload               build it, and write it to the board (/dev/ttyACM0)
+python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
+```
+
+The board build takes about a minute, and downloads TinyUSB and ESP-IDF the first time. `source/scripts/mkroms.py` makes `source/aquarius/aquarius_roms.c`, which isn't committed, from `documents/reference`.
 
 ## Working rules
 
@@ -29,4 +40,4 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## What is left
 
-All of `plan.md` from phase 1.
+All of `plan.md` from phase 2.

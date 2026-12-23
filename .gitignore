@@ -43,3 +43,11 @@ __pycache__/
 *~
 .DS_Store
 Thumbs.db
+#
+#       Made from the files in documents/reference by the Makefile.
+#
+aquarius_roms.c
+#
+#       The PC version's SD card.
+#
+source/runtime/storage/

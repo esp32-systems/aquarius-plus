@@ -1,0 +1,48 @@
+# Sources
+
+Where the facts in `hardware.md`, and the behaviour emulated, came from. No code was copied from any of these : they were read to find out what the machine does.
+
+The Aquarius+ is by Frank van den Hoef and others : https://github.com/fvdhoef/aquarius-plus, read at commit `e78f4c0`, 19th September 2026. Where the sources disagree, the first in this list is followed.
+
+| Source | What was taken from it |
+| --- | --- |
+| `System/fpga_cores/aqplus/src` (the FPGA) | Clocks, line and frame timing, memory pages, ports, interrupts, text, graphics, sprites, priority, the default palette, key matrix scanning, mixing |
+| `System/fpga_cores` : the AY-3-8910 | Counters, noise, envelope, volumes |
+| `System/esp32/main` (the ESP32's firmware) | The commands, their replies and errors, paths, flags, HTTP and TCP, the keyboard buffer's codes and repeat, the hand controllers' bits, the mouse |
+| The project's wiki | Register names, the keyboard buffer, plusBASIC |
+| `System/rom_src/boot` | How it starts up |
+
+Where the wiki and the upstream emulator differ from the FPGA :
+
+- The banks are 0 after a reset. The wiki gives the values the boot code leaves.
+- Read only does not protect the text, video or character RAM.
+- `LSEEK` is command `$23`. One of the wiki's tables says `$14`.
+
+## The ROMs
+
+In `documents/reference`, unchanged, from the same commit.
+
+| File | |
+| --- | --- |
+| `fpgarom.bin` | The boot ROM in the FPGA, 256 bytes |
+| `boot.bin` | The second stage, which loads the others |
+| `sysrom.bin` | plusBASIC |
+| `sysrom_s2.bin` | The original Aquarius BASIC |
+| `default.chr` `latin1b.chr` | Character sets |
+| `ptplay.bin` | The music player plusBASIC uses |
+
+## Code from elsewhere
+
+Everything else is the owner's, from other projects, except :
+
+| | |
+| --- | --- |
+| `components/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 (`LICENSE.lt8912b`) |
+| `components/z80/debugger/debugger_font.c` | The font, from the Neo6502 firmware, MIT |
+| TinyUSB, ESP-IDF, esp_codec_dev | Downloaded when building, not kept here |
+
+## Other documents
+
+- Zilog's Z80 CPU User Manual, and "The Undocumented Z80 Documented" by Sean Young : the Z80.
+- USB HID Usage Tables : `usb_keycodes.h`.
+- Olimex's ESP32-P4-PC manual and demos : the board.
