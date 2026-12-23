@@ -4,6 +4,12 @@ What has changed, newest first ; `git log` has the details.
 
 ## 23rd December 2026
 
+### Phase 7 : sound
+
+- The two AYs, the DAC and the beeper are tested (`source/tests/sound`), and what the board's codec is given.
+- An AY skips to its next change that can be heard. Sound went from 29% of core 1 to 6%.
+- `-wav` records the sound (PC).
+
 ### Phase 6 : graphics
 
 - Tiles, both bitmaps, sprites and priority are tested against the model, on the PC and the board.

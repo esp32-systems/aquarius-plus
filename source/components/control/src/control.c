@@ -50,6 +50,7 @@
 //      TYPE [data]                 OK <n> : type these characters ; n are waiting to be
 //      SCREEN                      OK <columns> <rows> <data> : the text screen's characters
 //      STATS                       OK <us> <T-states> <us busy> <frames> <drawn> <free memory>
+//      SOUND                       OK <data> : the last 10ms played, 16 bit samples, left, right
 //      LINETIMES                   OK <cycles> <lines> <slowest> <cycles per us> <making> :
 //                                  drawing (making is part of cycles), since the last LINETIMES (the board)
 //      TASKS                       OK <name>:<core>:<us>, ... since the last TASKS (the board)
@@ -63,6 +64,7 @@
 #include "aquarius_module.h"
 #include "keyboard_module.h"
 #include "aqvideo_module.h"
+#include "sound_module.h"
 #include "z80_module.h"
 #include "storage_module.h"
 #include "display_module.h"
@@ -418,6 +420,13 @@ static void _Statistics(void) {
              (unsigned)COMGetFreeSystemMemory());
 }
 
+static void _Sound(void) {
+    static int16_t samples[SOUND_RECENT * 2];
+    SNDGetRecent(samples);
+    _Reply("OK ");
+    _AddHex((const uint8_t *)samples,sizeof(samples));
+}
+
 static void _LineTimes(void) {
     AQVLINETIMES t;
     AQVGetLineTimes(&t);
@@ -512,6 +521,7 @@ static void _Execute(void) {
     else if (strcmp(word,"TYPE") == 0) _Type();
     else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"STATS") == 0) _Statistics();
+    else if (strcmp(word,"SOUND") == 0) _Sound();
     else if (strcmp(word,"LINETIMES") == 0) _LineTimes();
     else if (strcmp(word,"TASKS") == 0) _Tasks();
     else if (strcmp(word,"LINE") == 0) _Line();

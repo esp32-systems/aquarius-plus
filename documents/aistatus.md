@@ -12,19 +12,19 @@ The owner is Paul Robson. The repository is local : there is nowhere it is pushe
 
 ## Where it is now
 
-- Phases 1 to 6 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics.
+- Phases 1 to 7 are finished : the framework ; the Z80, memory, ports, lines and interrupts ; the debugger and `control.py` ; the ESP32's messages and files ; text and the keyboard ; graphics ; sound.
 - **plusBASIC works, on the PC and the board** : programs, `SAVE`, `LOAD`, `DIR` and `CD`.
 - Tiles, bitmaps, sprites and priority match a model of the video, pixel by pixel. Demos and games look right (Gauntlet, JetPac, Tetris, AQcadia).
 - **A line is drawn on core 1, and a write to the video, character or text RAM waits for the lines before it** : so changes in the middle of the picture are exact. Lines are made 320 wide unless there is 80 column text.
-- `source/tests/video/speed.py` measures the worst pictures on the board : the Z80 always keeps up, but some are drawn at 40 frames a second. Sound takes 29% of core 1, in 1.6ms bursts ; making that less (phase 7) should help.
-- Phase 7, sound, is next.
+- `source/tests/video/speed.py` measures the worst pictures on the board : the Z80 always keeps up, but some were drawn at 40 frames a second. The worst are now 54.
+- Sound : the AYs match a simple model exactly, frequencies are right to 0.1%, and a sampled voice played by the board matches its file. It takes 6% of core 1. **Nobody has listened to it yet.**
+- Phase 8, controllers and the mouse, is next.
 
 ## Not the emulator's fault
 
 - plusBASIC v0.71p's `GET SCREEN` and `PUT SCREEN` crash : they call the graphics ROM (page 63), but the code is in the auxiliary one. The Horoscope demo uses them.
 - Some of the old demos don't suit it : Gauntlet's `FILL SCREEN` goes to row 24 (it allows 23), and Bitmaps does `CLS` with the text off.
 - ISS-Map needs the network.
-- The two AYs and the DAC are written, but not tested until phase 7. 
 
 `plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
 
@@ -39,6 +39,7 @@ make -C source/tests/machine                 the machine's test, on the PC
 python3 source/scripts/control.py test source/tests/machine/build/machine.bin      the same, on the board
 python3 source/tests/esp32/esp32.py           the ESP32's test, on the board (or -r, as above)
 python3 source/tests/video/video.py           the same for the video, and keyboard/keyboard.py and basic/basic.py
+make -C source/tests/sound                     the sound (sound/play.py for what is really played)
 python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
 ```
 
@@ -62,4 +63,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 7.
+All of `plan.md` from phase 8.

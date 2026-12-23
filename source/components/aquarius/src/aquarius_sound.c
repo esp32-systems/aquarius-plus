@@ -20,6 +20,7 @@
 //
 
 #include <string.h>
+#include <sys/param.h>
 #include "aquarius_module_local.h"
 #include "ay8910_module.h"
 #include "sound_module.h"
@@ -177,15 +178,20 @@ void KEEPINRAM(AQSoundRender)(int16_t *stereo,int frames) {
         int ticks = positionFraction >> 16;
         positionFraction &= 0xFFFF;
         int32_t left = 0,right = 0;
-        for (int t = 0;t < ticks;t++) {                                             // 4 or 5 counts, averaged
-            position += TICK_TIME;
-            while (tail != GET(head) && (int32_t)(queue[tail % QUEUE_SIZE].time - position) <= 0) {
-                const SOUNDWRITE *w = &queue[tail % QUEUE_SIZE];
-                _Do(w->to,w->data);
-                SET(tail,tail + 1);
+        for (int t = ticks;t > 0;) {                                                // 4 or 5 counts, averaged
+            int counts = t;
+            if (tail != GET(head)) {
+                int32_t wait = queue[tail % QUEUE_SIZE].time - position;            // Those before the next write,
+                if (wait > TICK_TIME) counts = MIN(t,(wait - 1) / TICK_TIME);
+                else {                                                              // or it is in this one.
+                    _Do(queue[tail % QUEUE_SIZE].to,queue[tail % QUEUE_SIZE].data);
+                    SET(tail,tail + 1);
+                    continue;
+                }
             }
-            for (int c = 0;c < 2;c++) { AYTick(&chips[c]);AYOutput(&chips[c],&left,&right); }
-            left += dacNow + beeperNow;right += dacNow + beeperNow;
+            AYRun(&chips[0],counts,&left,&right);AYRun(&chips[1],counts,&left,&right);
+            left += (dacNow + beeperNow) * counts;right += (dacNow + beeperNow) * counts;
+            position += counts * TICK_TIME;t -= counts;
         }
         left = left * 2 / ticks;right = right * 2 / ticks;                          // Up to 30666.
         steadyLeft += left - (steadyLeft >> 12);                                    // It is all above 0, so take the average

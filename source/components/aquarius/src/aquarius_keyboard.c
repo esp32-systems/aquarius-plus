@@ -22,7 +22,8 @@
 #define REPEAT_RATE     (48)                                                        // then ms between repeats.
 #define TYPE_SIZE       (4096)                                                      // The most AQType() can have waiting
 #define TYPE_POLLS      (6)                                                         // Looks for a key, finding none, before each,
-#define TYPE_GAP        (600)                                                       // no more than this many T-states apart
+#define TYPE_GAP        (600)                                                       // no more than this many T-states apart,
+#define TYPE_SLOWLY     (200)                                                       // or this many, however far apart (INKEY$)
 #define MOD_SHIFT       (KEY_MOD_LSHIFT|KEY_MOD_RSHIFT)
 #define MOD_CTRL        (KEY_MOD_LCTRL|KEY_MOD_RCTRL)
 
@@ -98,12 +99,13 @@ uint8_t AQKeyboardRead(uint8_t rows) {
  */
 uint8_t AQKeyBufferRead(void) {
     uint8_t c = AQKeyBufferPeek();
-    if (c == 0 && typeStart < typeLength) {                                         // Type the next, if something is waiting
-        static uint64_t lastPoll = 0;                                               // for a key : it looks again and again.
-        uint64_t now = AQGetStatistics()->cycles;                                   // (BASIC also looks, for CTRL-C, between
-        if (now - lastPoll > TYPE_GAP) polls = 0;                                   // statements, and would lose it.)
+    if (c == 0 && typeStart < typeLength) {                                         // Type the next, if a key is waited for.
+        static uint64_t lastPoll = 0;                                               // (BASIC also looks, for CTRL-C, between
+        static int slowPolls = 0;                                                   // statements, and would lose it.)
+        uint64_t now = AQGetStatistics()->cycles;
+        if (now - lastPoll > TYPE_GAP) polls = 0;
         lastPoll = now;
-        if (++polls >= TYPE_POLLS) c = typing[typeStart++];
+        if (++polls >= TYPE_POLLS || ++slowPolls >= TYPE_SLOWLY) { c = typing[typeStart++];slowPolls = 0; }
     }
     if (c != 0) polls = 0;
     if (readIndex != writeIndex) readIndex = (readIndex + 1) % BUFFER_SIZE;

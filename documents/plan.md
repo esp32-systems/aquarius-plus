@@ -251,11 +251,11 @@ They come early because they are how everything after is tested.
 
 ### 7. Sound
 
-- [ ] The AY component, adapted from intv4's.
-- [ ] The DAC and the beeper, with timed writes.
-- [ ] The stereo mix, and mono on the board.
-- [ ] **Done when** measured frequencies are right to 0.1%, and all 16 envelope shapes are checked,
-- [ ] and the PT3 music and the sampled sounds (Gauntlet, DrumSamples) play properly.
+- [x] The AY component, adapted from intv4's.
+- [x] The DAC and the beeper, with timed writes.
+- [x] The stereo mix, and mono on the board.
+- [x] **Done when** measured frequencies are right to 0.1%, and all 16 envelope shapes are checked,
+- [x] and the PT3 music and the sampled sounds (Gauntlet, DrumSamples) play properly.
 
 ### 8. Controllers and the mouse
 

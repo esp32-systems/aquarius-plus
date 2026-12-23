@@ -31,11 +31,14 @@ typedef struct {
     int envelopeStep;                                                               // 15 down to 0
     bool envelopeUp,envelopeStopped;
     bool envelopeRestart;                                                           // The shape was written.
+    bool envelopeLast;                                                              // It has stopped, but its volume has a step to go.
     int envelopeVolume;
+    int left,right;                                                                 // The sound now,
+    int quiet;                                                                      // counts until it changes,
+    int waiting;                                                                    // and those not yet counted
 } AYCHIP;
 
 void AYReset(AYCHIP *chip);
 void AYWrite(AYCHIP *chip,int reg,uint8_t data);
 uint8_t AYRegisterMask(int reg);                                                    // The bits a register has
-void AYTick(AYCHIP *chip);                                                          // One count : 3.579545MHz / 16
-void AYOutput(const AYCHIP *chip,int32_t *left,int32_t *right);                     // Add its sound now
+void AYRun(AYCHIP *chip,int counts,int32_t *left,int32_t *right);                   // A count is 3.579545MHz / 16.

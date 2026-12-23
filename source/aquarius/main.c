@@ -17,6 +17,7 @@
 //          -speed <n>          Run at n times the speed, 1-16 ; 0 is flat out
 //          -frames <n>         Run for n frames, then close
 //          -screenshot <file>  Save the display (a PPM file on the PC) when it closes
+//          -wav <file>         Record the sound, and don't play it
 //          -type <text>        Type text, once something wants keys (\n is RETURN)
 //          -run <file>         Type RETURN, to leave the first screen, then RUN "<file>"
 //          -test <file>        Run a test program (a file on the PC) instead of the ROMs, with
@@ -30,10 +31,13 @@
 #include "z80_debugger.h"
 #endif
 
+#define WAV_FRAME       (1024)                                                      // Room for a frame's pairs of samples
+
 extern const AQROM aquariusROMs[];                                                  // aquarius_roms.c, made from the ROMs.
 
 static uint32_t framesWanted = 0;                                                   // -frames, 0 for no limit
 static const char *testFile = NULL;
+static FILE *wavFile = NULL;                                                        // -wav
 static const char *pictureFile = NULL;                                              // -screenshot
 
 /**
@@ -57,6 +61,7 @@ static void _Options(void) {
         if (strcmp(option,"-speed") == 0) AQSetSpeed(atoi(value));
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);
         if (strcmp(option,"-screenshot") == 0) pictureFile = value;
+        if (strcmp(option,"-wav") == 0) wavFile = fopen(value,"wb");
         if (strcmp(option,"-type") == 0) _Type(value);
         if (strcmp(option,"-run") == 0) { _Type("\\nRUN \"");_Type(value);_Type("\"\\n"); }
         if (strcmp(option,"-test") == 0) testFile = value;
@@ -96,6 +101,30 @@ static bool _SavePicture(void) {
 }
 
 /**
+ * @brief      -wav : make the sound of the frames run since last time, and add it to the file.
+ *             The sound output isn't used, so it is right whatever the speed is.
+ *
+ * @param[in]  end  The end : fill in the header
+ */
+static void _WriteWav(bool end) {
+    static uint32_t bytes = 0,lastFrame = 0;
+    static uint64_t part = 0;                                                       // Of a sample, left over (800.8 a frame)
+    static int16_t samples[WAV_FRAME * 2];
+    uint32_t header[11] = { 0x46464952,36 + bytes,0x45564157,0x20746D66,16,0x00020001,
+                            SNDGetSampleFrequency(),SNDGetSampleFrequency() * 4,0x00100004,0x61746164,bytes };
+    if (bytes == 0 || end) { rewind(wavFile);fwrite(header,1,sizeof(header),wavFile); }
+    for (;lastFrame < AQGetFrameCount() && !end;lastFrame++) {
+        const uint64_t second = 1000000ULL * AQ_FRAME_DIVISOR;
+        part += (uint64_t)SNDGetSampleFrequency() * AQ_FRAME_NUMERATOR;
+        int count = part / second;
+        part -= count * second;
+        AQSoundRender(samples,count);
+        bytes += fwrite(samples,1,count * 4,wavFile);
+    }
+    if (end) fclose(wavFile);
+}
+
+/**
  * @brief      Run the Aquarius+.
  *
  * @return     Never returns on the board.
@@ -108,16 +137,19 @@ int MAINPROGRAM(void) {
     _Options();
     if (!AQInitialise(aquariusROMs)) return 1;
     if (testFile != NULL && !_StartTest()) { LOG("Can't run %s",testFile);return 1; }
-    SNDSetSource(AQSoundRender);
+    if (wavFile == NULL) SNDSetSource(AQSoundRender);
     #ifdef CPU_DEBUGGER
     DBGSetIdle(CTLUpdate);                                                          // Commands work in the debugger too.
     #endif
     LOG("Aquarius+ started");
     while (COMAppRunning()) {
         CTLUpdate();                                                                // Commands from the PC
-        if (AQUpdate() && framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;
+        bool frame = AQUpdate();
+        if (frame && wavFile != NULL) _WriteWav(false);
+        if (frame && framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;
         COMUpdate();
     }
+    if (wavFile != NULL) _WriteWav(true);
     if (pictureFile != NULL && !_SavePicture()) return 1;
     return 0;
 }
