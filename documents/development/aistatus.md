@@ -12,7 +12,7 @@ An emulator of the Aquarius+ (https://github.com/fvdhoef/aquarius-plus) : a Z80,
 
 `usage.md` is how to use it, `components/` has each part, and `tests.md` all the tests.
 
-The owner is Paul Robson. The `pascal` directory isn't part of this, and somebody else's work goes on there : leave it alone, and don't commit it (so no `git add -A`).
+The owner is Paul Robson.
 
 ## Where it is now
 
