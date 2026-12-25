@@ -21,4 +21,4 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 ## Later, if wanted
 
-- MIDI, the cassette and printer, and the speed of the ESP32's link.
+- The cassette, and the speed of the ESP32's link.
