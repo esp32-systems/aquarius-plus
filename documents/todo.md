@@ -11,8 +11,7 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 **Only when the owner says that it can be used.**
 
-- The ROMs, which are now read from `/roms/aquarius/` on the SD card : starting with them, the list when one is missing, and `control.py roms`.
-- Upload the latest version. The C128's display, storage and other shared parts have only been compiled for it.
+- The list of ROMs, when one is missing from the SD card.
 - The Z80's speed : where the time goes, then the frame loop around it, and the figures before and after in `limits.md`.
 - `CONFIG_SPIRAM_XIP_FROM_PSRAM`, which the C128 uses, isn't turned on here. Try it, and keep it only if it measures faster.
 
