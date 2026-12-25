@@ -371,7 +371,6 @@ Measured before starting, flat out on the board : BASIC's first screen 21MHz, AQ
 ### Later, if wanted
 
 - [ ] The cassette.
-- MIDI input and the serial printer aren't wanted (the owner, 25th December 2026).
 - [ ] The real speed of the ESP32's link, if any program turns out to need it.
 
 ## Risks
