@@ -9,7 +9,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      The file is aqplus.cfg, in the root directory : a line for each, its name and a number. A
+//      The file is aquarius.cfg : a line for each, its name and a number. A
 //      line that isn't known, or a number that can't be, is ignored. It is written when the menu
 //      closes, if something was changed. The command line's options are used after it is read, and
 //      aren't kept.
@@ -24,7 +24,12 @@
 #include "network_module.h"
 #include "storage_module.h"
 
-#define FILE_NAME       "/aqplus.cfg"
+#ifdef RUNTIME
+#define FILE_NAME       "/aquarius.cfg"
+#else
+#define FILE_NAME       "/aquarius/aquarius.cfg"                                    // The rest of the card is for other things.
+#endif
+#define OLD_NAME        "/aqplus.cfg"                                               // What it was, until 25th December 2026
 #define FILE_SIZE       (512)                                                       // The most that is read
 
 static int _GetSpeed(void) { return (AQGetRunSpeed() == 0) ? 2 : AQGetTurbo() ? 1 : 0; }
@@ -62,6 +67,7 @@ void SETLoad(void) {
     char data[FILE_SIZE+1],name[16];
     int value;
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_READ) : -1;
+    if (h < 0 && STGIsAvailable()) h = FSOpenMode(OLD_NAME,FSMODE_READ);
     if (h < 0) return;
     int32_t size = FSRead(h,data,FILE_SIZE);
     FSClose(h);
@@ -83,6 +89,9 @@ bool SETSave(void) {
     char data[FILE_SIZE];
     int size = 0;
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
+    #ifndef RUNTIME
+    if (STGIsAvailable()) FSCreateDirectory("/aquarius");
+    #endif
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_WRITE | FSMODE_CREATE) : -1;
     if (h < 0) return false;
     bool ok = FSWrite(h,data,size) == size;

@@ -253,7 +253,7 @@ def Network():                                                                  
         Check("the time zone",(Value("Time zone"),(int(bytes.fromhex(link.Command("ESP32","0300"))[9:11]),(hours[1] - hours[0]) % 24)),(first,(hours[0],1)))
     Press("esc")
 
-SETTINGS = "/aqplus.cfg"
+SETTINGS = "/aquarius.cfg"
 CHANGED = [("Speed","7.16MHz"),("Video","704 x 480"),("Skip first screen","Off"),("Hand control by keys","On"),("Mouse speed","1/3"),("Network","Off")]
 DEFAULTS = [("Speed","Normal"),("Video","640 x 480"),("Skip first screen","On"),("Hand control by keys","Off"),("Mouse speed","1/4"),("Network",None)]
 

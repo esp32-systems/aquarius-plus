@@ -24,6 +24,9 @@
 #include "aquarius_module_local.h"
 #include "ay8910_module.h"
 #include "sound_module.h"
+#ifndef MIN                                                                         // (Windows hasn't got it.)
+#define MIN(a,b)        (((a) < (b)) ? (a) : (b))
+#endif
 
 #define FRAME_TIME      (59719)                                                     // T-states a frame
 #define TICK_TIME       (16)                                                        // and a count of the AYs

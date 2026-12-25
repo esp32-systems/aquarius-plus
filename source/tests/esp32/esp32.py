@@ -61,7 +61,7 @@ def System():
     Check("version",Send(0x02),lambda r: re.fullmatch(rb"[ -~]+\0",r) is not None)
     Check("keyboard mode",Send(0x08,7),OK)
     Check("mouse",Send(0x0C),NOTFOUND)
-    Check("controller",Send(0x0E,0),NOTFOUND)
+    Check("controller",Send(0x0E,0),b"\0" * 9)                                     # (All 0 if there isn't one.)
     Check("MIDI",Send(0x0F,0,1),b"\0\0\0")
     Send(0x01)
 

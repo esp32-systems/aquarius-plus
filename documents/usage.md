@@ -75,6 +75,7 @@ LOAD "http://address/file"      from the network
 | Print Screen | The menu |
 | Scroll Lock | The debugger |
 | Ctrl + Escape | Resets it |
+| Ctrl + F12 | Turbo, on or off |
 | Escape | Ctrl + C, which stops a BASIC program |
 
 The rest are the Aquarius+'s own, on a US keyboard.
@@ -97,7 +98,7 @@ Print Screen opens it, and the Aquarius+ stops while it is open. The cursor keys
 | Cartridge | Choose a `.rom` or `.bin` file, or none. The Aquarius+ starts again with it |
 | Save the text screen | As `screenshot.scr`, which `LOAD SCREEN` reads |
 
-The settings are kept in `aqplus.cfg` on the card. The cartridge isn't.
+The settings are kept in `/aquarius/aquarius.cfg` on the card, or `aquarius.cfg` on the PC. The cartridge isn't.
 
 ### Gamepads and the mouse
 

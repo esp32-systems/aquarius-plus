@@ -2,7 +2,7 @@
 
 What it lacks is in `limits.md`. How to use these is in `usage.md`.
 
-- **A menu** (Print Screen), with the settings kept in `aqplus.cfg`.
+- **A menu** (Print Screen), with the settings kept in `aquarius.cfg`.
 - **Turbo**, as fast as it will go, and 7.16MHz whatever the program asks for.
 - **The first screen can be skipped.**
 - **Cartridges are files**, put in from the menu.

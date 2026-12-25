@@ -4,6 +4,15 @@ What has changed, newest first ; `git log` has the details.
 
 ## 25th December 2026
 
+### GitHub builds it, and it is as the reference says
+
+- A Linux version, a Windows one, and a file for the board, on each push, and a release for each tag. `github.md`.
+- It is under the MIT licence, with the parts by others in `NOTICE`. `install.md` says how to put it on the board or run it on Windows.
+- ROMs are loaded into PSRAM, so the internal memory is left for the machine.
+- **The Z80 is the Next's**, which reads its code through a pointer (`sources.md`). It passes ZEXDOC, ZEXALL and every test here.
+- Ctrl-F12 is turbo. `-load` and `-dump`, as on the others. The settings are in `aquarius.cfg` ; the old `aqplus.cfg` is still read.
+- `esp32.py` wanted "not found" when there is no controller. The real firmware (`KbHcEmu.cpp`) answers with zeros, as this does, so the test was put right.
+
 ### ROMs are files on the SD card
 
 - They aren't built in. Each is a file in `/roms/aquarius/`, read when it starts (`components/roms`). It lists any that are missing, and waits. `../roms.md`.

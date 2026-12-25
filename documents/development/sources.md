@@ -40,6 +40,10 @@ Checked on 25th December 2026. **Not all of them, as far as can be shown.**
 - plusBASIC's own repository, https://github.com/RevCurtisP/AquariusPlus, has no licence.
 - `default.chr` may be the original Aquarius's characters : not checked.
 
+## The Z80
+
+`components/z80` (but not its debugger) and `z80gen.py` are from `spec-next` at `eda2652`, with 1K pages from `commodore-128` at `78c6fa2`, since 25th December 2026. It started as this project's, and reads its code through a pointer, which made the Next a third faster at 28MHz. The Z80N's own instructions are left out. It passes ZEXDOC, ZEXALL and `tests/machine`.
+
 ## Code from elsewhere
 
 Everything else is the owner's, from other projects, except :
@@ -55,3 +59,7 @@ Everything else is the owner's, from other projects, except :
 - Zilog's Z80 CPU User Manual, and "The Undocumented Z80 Documented" by Sean Young : the Z80.
 - USB HID Usage Tables : `usb_keycodes.h`.
 - Olimex's ESP32-P4-PC manual and demos : the board.
+
+## The licence
+
+**MIT** (`LICENSE`), with the parts by others in `NOTICE`. On 25th December 2026 the code was compared with xemu's own source, as some of the C128's is from it : there is none here.

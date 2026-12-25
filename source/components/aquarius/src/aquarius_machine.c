@@ -294,7 +294,7 @@ static void _Out(uint16_t address,uint8_t data) {
             systemControl = data & 0x0F;
             if (data & CTL_RESET) {                                                 // Reset : not in the middle of an
                 resetWanted = true;                                                 // instruction, so wait for it
-                z80.halted = true;Z80SetIRQ(false);                                 // (see _RunZ80()).
+                z80.stop = true;Z80SetIRQ(false);                                   // (see _RunZ80()).
             }
             break;
         case 0xFC:
@@ -325,6 +325,18 @@ int AQGetBank(int bank) { return banks[bank & 3]; }
 #define Z80_WRITE(a,d)      _Write(a,d)
 #define Z80_IN(p)           _In(p)
 #define Z80_OUT(p,d)        _Out(p,d)
+#define Z80_M1(a)           _Read(a)
+#define Z80_ACKNOWLEDGE()   (0xFF)                                                  // The vector, for IM 2
+#define Z80_NEXTREG(r,d)    { }                                                     // (The Next's : there is none here.)
+#define Z80_IM()            { }
+#define Z80_RETN()          { }
+#define Z80_RETI()          { }
+//
+//      Code is read through the table's pointers.
+//
+#define Z80_PAGE_SHIFT      (10)
+#define Z80_PAGES(p)        (readBlocks[p])
+#define Z80_TRAPS           (0)
 #include "z80_execute.h"
 
 #ifdef CPU_DEBUGGER

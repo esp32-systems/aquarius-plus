@@ -28,6 +28,9 @@
 #include <string.h>
 #include <sys/param.h>
 #include "ay8910_module.h"
+#ifndef MIN                                                                         // (Windows hasn't got it.)
+#define MIN(a,b)        (((a) < (b)) ? (a) : (b))
+#endif
 
 #define MOST_QUIET      (255)                                                       // Counts put off, at most
 

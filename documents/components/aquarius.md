@@ -41,4 +41,4 @@ while (COMAppRunning()) {
 | `src/aquarius_sound.c` | The AYs, the DAC and the beeper |
 | `src/aquarius_input.c` | Hand controllers, gamepads and the mouse |
 | `src/aquarius_cartridge.c` | Cartridges, from files |
-| `source/aquarius/menu.c`, `settings.c` | The menu, and `aqplus.cfg`. They are in the application, not here |
+| `source/aquarius/menu.c`, `settings.c` | The menu, and `aquarius.cfg`. They are in the application, not here |

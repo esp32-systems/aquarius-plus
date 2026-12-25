@@ -104,10 +104,10 @@ const char *AQLoadCartridge(const char *name);                                  
 const char *AQGetCartridgeName(void);                                               // "" for none
 
 //
-//      What the application's menu needs. It is given each key first : true if it is for the menu, and the
+//      What the application needs. It is given each key first : true if it has used it, and the
 //      Aquarius+ shouldn't have it.
 //
-void AQSetKeyFilter(bool (*filter)(uint8_t usbCode));
+void AQSetKeyFilter(bool (*filter)(uint8_t usbCode,uint8_t modifiers));
 const char *AQBuildCommit(void);                                                    // The git commit it was built from
 
 bool AQType(const uint8_t *text,int length);                                        // false : there is no room

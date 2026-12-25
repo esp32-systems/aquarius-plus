@@ -50,7 +50,6 @@ void Z80Reset(void) {
     memset(&z80,0,sizeof(z80));
     z80.af.w = z80.bc.w = z80.de.w = z80.hl.w = z80.ix.w = z80.iy.w = z80.sp.w = 0xFFFF;
     z80.af_.w = z80.bc_.w = z80.de_.w = z80.hl_.w = 0xFFFF;
-    z80.vector = 0xFF;
     z80.totalCycles = total;
     z80.breakAddress[0] = b0;z80.breakAddress[1] = b1;z80.breakEnabled = be;
 }

@@ -4,6 +4,8 @@
   -wav <file>      record the sound, instead of playing it
   -type <text>     type text, as programs want keys ; \n is RETURN
   -run <file>      type RETURN, then RUN "<file>"
+  -load <file>     the same
+  -dump <file>     save memory as the Z80 sees it, then the 512K of RAM, when it closes
   -test <file>     run a test program, a file on the PC, instead of the ROMs : port $D0
                    prints a character, and $D1 ends with that exit code
 

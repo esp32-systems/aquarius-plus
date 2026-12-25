@@ -4,7 +4,7 @@ Started 23rd December 2026, so that another model (or person) can carry on. It s
 
 Keep it up to date : at the end of each phase, and when you finish a piece of work, change "Where it is now" and "What is left". What has changed goes in `changes.md`.
 
-**The Commodore 128 (`/aux/systems/commodore-128`) is the reference design** for all of these emulators. `/aux/systems/reference.md` says what that is : layout, build, modules, comments, documents, and how the work is done. Follow it. What is outstanding is in `../todo.md`.
+**The Commodore 128 (`/aux/systems/commodore-128`) is the reference design** for all of these emulators. `/aux/systems/common/reference.md` says what that is : layout, build, modules, comments, documents, and how the work is done. Follow it. What is outstanding is in `../todo.md`.
 
 ## What it is
 
@@ -24,7 +24,7 @@ The owner is Paul Robson. The `pascal` directory isn't part of this, and somebod
 - Sound : the AYs match a simple model exactly, frequencies are right to 0.1%, and a sampled voice played by the board matches its file. It takes 6% of core 1. **Nobody has listened to it yet.**
 - Gamepads work the hand controllers, and give programs their sticks, triggers and buttons. JetPac was played with one. `source/tests/input` pretends that pads and a mouse are plugged in.
 - The user has tried a real keyboard, mouse and SNES style pad on the board, with `inputtest.aqx` : all work.
-- The menu (Print Screen) has the resets, speed (Normal, 7.16MHz, Turbo : the user wants flat out called Turbo), video timing, skipping the first screen (on to start with, a temporary patch in `aquarius_machine.c`), hand controller by keys, mouse speed, a cartridge, the network, the time zone, and saving the text screen. The settings are in `/aqplus.cfg` ; the cartridge isn't kept. `source/tests/menu/menu.py` tests it.
+- The menu (Print Screen) has the resets, speed (Normal, 7.16MHz, Turbo : the user wants flat out called Turbo), video timing, skipping the first screen (on to start with, a temporary patch in `aquarius_machine.c`), hand controller by keys, mouse speed, a cartridge, the network, the time zone, and saving the text screen. The settings are in `/aquarius.cfg` ; the cartridge isn't kept. `source/tests/menu/menu.py` tests it.
 - `control.py`'s RESET command shows the first screen, for the tests, unless it is asked to skip it.
 - The board's card has `/games`, with JetPac, AQcadia, Tetris and TheValley, and `/inputtest.aqx`, put there for tests.
 - The network : `source/components/network`. A thread of its own does the requests (core 1 on the board), so the machine carries on. The board's Ethernet pins are from Olimex's Rev D schematic, and are the same as ESP-IDF's defaults. `source/tests/network/network.py` runs a small server on the PC, and tests every reply (72 checks, on both). `control.py`'s NETWORK command can pretend that the cable is out ; nobody has really pulled it.
@@ -66,7 +66,7 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## Working rules
 
-- Commit at the end of each stage, and push it : that is routine (the owner, 25th December 2026). There is no remote yet, so until there is, only commit.
+- Commit at the end of each stage, and push it : that is routine (the owner, 25th December 2026). It is https://github.com/esp32-systems/aquarius-plus, which is private. GitHub builds each push, and makes the releases : `github.md`, which says what to check first.
 - **Only the owner's own code is copied**, from the projects in `/aux/claude` and `/aux/systems`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plans.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
 - Go from one phase to the next without stopping.
 - **Tick each part of `plans.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.

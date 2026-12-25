@@ -20,11 +20,14 @@
 //          -wav <file>         Record the sound, and don't play it
 //          -type <text>        Type text, once something wants keys (\n is RETURN)
 //          -run <file>         Type RETURN, to leave the first screen, then RUN "<file>"
+//          -load <file>        The same
+//          -dump <file>        Save memory, all 64K as the Z80 sees it, then the 512K of RAM, when it closes
 //          -test <file>        Run a test program (a file on the PC) instead of the ROMs, with
 //                              ports $D0 (print) and $D1 (exit)
 //
 
 #include "aqplus.h"
+#include "input.h"
 #include "menu.h"
 #include <string.h>
 #include <stdlib.h>
@@ -48,7 +51,7 @@ static AQROM aquariusROMs[ROMS + 1];                                            
 static uint32_t framesWanted = 0;                                                   // -frames, 0 for no limit
 static const char *testFile = NULL;
 static FILE *wavFile = NULL;                                                        // -wav
-static const char *pictureFile = NULL;                                              // -screenshot
+static const char *pictureFile = NULL,*dumpFile = NULL;                             // -screenshot, -dump
 
 /**
  * @brief      Type some text, for -type and -run. \n in it is RETURN.
@@ -73,8 +76,9 @@ static void _Options(void) {
         if (strcmp(option,"-screenshot") == 0) pictureFile = value;
         if (strcmp(option,"-wav") == 0) wavFile = fopen(value,"wb");
         if (strcmp(option,"-type") == 0) _Type(value);
-        if (strcmp(option,"-run") == 0) { _Type("\\nRUN \"");_Type(value);_Type("\"\\n"); }
+        if (strcmp(option,"-run") == 0 || strcmp(option,"-load") == 0) { _Type("\\nRUN \"");_Type(value);_Type("\"\\n"); }
         if (strcmp(option,"-test") == 0) testFile = value;
+        if (strcmp(option,"-dump") == 0) dumpFile = value;
     }
 }
 
@@ -109,6 +113,22 @@ static bool _SavePicture(void) {
     fprintf(f,"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
     const uint8_t *p = DSPGetFrameBuffer();
     for (int i = 0;i < DSP_WIDTH * DSP_HEIGHT;i++,p += 3) { fputc(p[2],f);fputc(p[1],f);fputc(p[0],f); }
+    return fclose(f) == 0;
+}
+
+#define FIRST_RAM_PAGE  (32)
+#define PAGES           (64)
+
+/**
+ * @brief      Save memory, for -dump.
+ *
+ * @return     false if it can't be.
+ */
+static bool _SaveMemory(void) {
+    FILE *f = fopen(dumpFile,"wb");
+    if (f == NULL) { LOG("Can't write %s",dumpFile);return false; }
+    for (int a = 0;a < 0x10000;a++) fputc(AQReadMemory(a),f);
+    for (int p = FIRST_RAM_PAGE;p < PAGES;p++) for (int a = 0;a < AQ_PAGE_SIZE;a++) fputc(AQReadPage(p,a),f);
     return fclose(f) == 0;
 }
 
@@ -164,7 +184,7 @@ int MAINPROGRAM(void) {
     STGInitialise();
     if (!_LoadROMs()) return 1;
     static const CTLMENU menu = { MEN_ROWS,MEN_COLUMNS,MENIsOpen,MENGetSelected,MENGetText };
-    CTLSetMenu(&menu);AQSetKeyFilter(MENKey);MENInitialise(aquariusROMs);
+    CTLSetMenu(&menu);INPInitialise();MENInitialise(aquariusROMs);
     SETLoad();
     NETInitialise();
     _Options();
@@ -178,6 +198,7 @@ int MAINPROGRAM(void) {
     while (COMAppRunning()) {
         CTLUpdate();                                                                // Commands from the PC
         if (MENUpdate()) { COMUpdate();continue; }                                  // It is open : the Aquarius+ is stopped
+        INPUpdate();
         bool frame = AQUpdate();
         if (frame && wavFile != NULL) _WriteWav(false);
         if (frame && framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;
@@ -185,5 +206,6 @@ int MAINPROGRAM(void) {
     }
     if (wavFile != NULL) _WriteWav(true);
     if (pictureFile != NULL && !_SavePicture()) return 1;
+    if (dumpFile != NULL && !_SaveMemory()) return 1;
     return 0;
 }

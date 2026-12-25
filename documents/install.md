@@ -2,8 +2,6 @@
 
 The emulator runs on the Olimex ESP32-P4-PC board, or on a Windows PC. Either way you need two things: the emulator itself, and the Aquarius+'s seven ROM files. They are not included. Most of them can't be downloaded one by one, so a Python script, `getroms.py`, fetches them for you. `roms.md` explains how to run it, and lists the files.
 
-There are no ready-made downloads of this one yet. Until there are, `usage.md` explains how to build it.
-
 ## Installing it on the board
 
 The download for the board contains a file called `aquarius-board.bin`. You copy this to the board over USB with a program called esptool. There are three ways to do this. If you aren't sure, use the first.

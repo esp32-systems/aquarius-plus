@@ -1,0 +1,52 @@
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Name :      input.c
+//      Purpose :   Keys that aren't the Aquarius+'s.
+//      Date :      25th December 2026
+//      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+//
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Print Screen    The menu
+//      Ctrl-Escape     Restart
+//      Ctrl-F12        Turbo, on or off : as fast as it will go
+//
+//      The machine's keyboard gives each key here first. The gamepads and mouse are the machine's.
+//
+
+#include "aqplus.h"
+#include "input.h"
+#include "menu.h"
+#include "usb_keycodes.h"
+#ifdef CPU_DEBUGGER
+#include "z80_debugger.h"
+#endif
+
+#define ANY_CTRL        (0x11)                                                      // Modifiers' bits
+
+static volatile bool resetWanted = false,turboWanted = false;
+
+/**
+ * @brief      A key has gone down. (This is in the keyboard's handler.)
+ *
+ * @return     true if it is used here, and the Aquarius+ shouldn't have it.
+ */
+static bool _KeyPressed(uint8_t code,uint8_t modifiers) {
+    const bool ctrl = (modifiers & ANY_CTRL) != 0;
+    if (MENKey(code)) return true;
+    #ifdef CPU_DEBUGGER
+    if (DBGIsStopped()) return false;                                               // They are the debugger's.
+    #endif
+    if (ctrl && code == KEY_ESC) { resetWanted = true;return true; }
+    if (ctrl && code == KEY_F12) { turboWanted = true;return true; }
+    return false;
+}
+
+void INPInitialise(void) { AQSetKeyFilter(_KeyPressed); }
+
+void INPUpdate(void) {
+    if (resetWanted) { resetWanted = false;AQRestart(false); }
+    if (turboWanted) { turboWanted = false;AQSetSpeed(AQGetRunSpeed() == 0 ? 1 : 0); }
+}

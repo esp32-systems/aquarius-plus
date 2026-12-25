@@ -4,7 +4,6 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 ## On the PC
 
-- `esp32.py`, 1 of 222 : asking for a controller when none is there gives zeros, and the test wants "not found". It was so before the framework was changed. Find which is right.
 - `myip.bas` with its real site, api.myip.com, which wasn't answering anyone.
 - A real 64K cartridge. (There isn't one here.)
 
