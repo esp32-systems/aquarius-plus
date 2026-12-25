@@ -42,7 +42,7 @@ Checked on 25th December 2026. **Not all of them, as far as can be shown.**
 
 ## The Z80
 
-`components/z80` (but not its debugger) and `z80gen.py` are from `spec-next` at `eda2652`, with 1K pages from `commodore-128` at `78c6fa2`, since 25th December 2026. It started as this project's, and reads its code through a pointer, which made the Next a third faster at 28MHz. The Z80N's own instructions are left out. It passes ZEXDOC, ZEXALL and `tests/machine`.
+`components/z80` (but not its debugger) and `z80gen.py` are from `spectrum-next` at `eda2652`, with 1K pages from `commodore-128` at `78c6fa2`, since 25th December 2026. It started as this project's, and reads its code through a pointer, which made the Next a third faster at 28MHz. The Z80N's own instructions are left out. It passes ZEXDOC, ZEXALL and `tests/machine`.
 
 ## Code from elsewhere
 
