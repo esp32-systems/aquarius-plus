@@ -66,7 +66,7 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## Working rules
 
-- Commit at the end of each stage, and push it : that is routine (the owner, 25th December 2026). It is https://github.com/esp32-systems/aquarius-plus, which is private. GitHub builds each push, and makes the releases : `github.md`, which says what to check first.
+- Commit at the end of each stage, and push it : that is routine (the owner, 25th December 2026). It is https://github.com/esp32-systems/aquarius-plus, which is public. GitHub builds each push, and makes the releases : `github.md`, which says what to check first.
 - **Only the owner's own code is copied**, from the projects in `/aux/claude` and `/aux/systems`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plans.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
 - Go from one phase to the next without stopping.
 - **Tick each part of `plans.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
