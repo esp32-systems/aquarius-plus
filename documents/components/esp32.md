@@ -2,7 +2,7 @@
 
 `source/components/esp32`
 
-What the Aquarius+'s ESP32 does for the Z80, through ports `$F4` and `$F5` : files, directories, the time, the keyboard's mode, the mouse and gamepads. `documents/hardware.md` lists the messages.
+What the Aquarius+'s ESP32 does for the Z80, through ports `$F4` and `$F5` : files, directories, the time, the keyboard's mode, the mouse and gamepads. `documents/development/hardware.md` lists the messages.
 
 ## Usage
 

@@ -58,6 +58,8 @@ typedef struct {
 } COMTASKTIME;
 
 int COMGetTaskTimes(COMTASKTIME *times,int max);
+void COMStartProfile(int core,int us);                                              // Where a core is, each so many microseconds
+int COMGetProfile(const uint32_t **where);                                          // The addresses so far (the board, 8192 at most)
 
 bool COMAppRunning(void);
 void COMAddUpdateFunction(COMUPDATEFUNCTION updateFunc);
@@ -89,3 +91,5 @@ void *COMGetI2CBus(void);                                                       
 #endif
 #define MAINPROGRAM MainApplication
 int MAINPROGRAM(void);
+
+extern uint8_t commonFont[];                                                        // 5 x 7, $20-$7F, 5 bytes each (a column each)

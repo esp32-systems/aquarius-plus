@@ -11,7 +11,7 @@ Both have the menu, the debugger and `control.py`.
 
 ## Ground rules
 
-- **Only the owner's own code is copied**, from the projects in `/aux/claude`. Nobody else's is, even where a copy of it is in one of those projects. The Aquarius+ repository has its own emulator, FPGA source and ESP32 firmware : they are read for facts (registers, timing, message formats), and each fact used is listed in `documents/sources.md`.
+- **Only the owner's own code is copied**, from the projects in `/aux/claude`. Nobody else's is, even where a copy of it is in one of those projects. The Aquarius+ repository has its own emulator, FPGA source and ESP32 firmware : they are read for facts (registers, timing, message formats), and each fact used is listed in `documents/development/sources.md`.
 - **The ROMs are data**, and are built in, as the C65's is. See "The ROMs".
 - **Where the sources disagree, the FPGA source wins**, because it is the machine. Then the ESP32 firmware, then the wiki, then the upstream emulator.
 - **Accuracy** : a line at a time, as the C65 and PV-1000. The aim is that plusBASIC, the games and the demos on the Aquarius+ SD card run properly, at the right speed.
@@ -84,14 +84,14 @@ source/environment/           the build system, board and PC
 source/scripts/               control.py, bin2c.py, z80gen.py
 source/tests/                 test applications
 run/                          scripts to run the PC version
-documents/                    plan, aistatus, gettingstarted, limits, sources, hardware, components/, scripts/, reference/ (the ROMs)
+documents/                    see /aux/systems/reference.md, section 9
 ```
 
 A new component goes in both `source/components/CMakeLists.txt` and `source/runtime/CMakeLists.txt`.
 
 ## The hardware, as the design needs it
 
-These are from the FPGA source. They go into `documents/hardware.md`, in full, in phase 1.
+These are from the FPGA source. They go into `documents/development/hardware.md`, in full, in phase 1.
 
 ### Timing
 
@@ -348,7 +348,7 @@ Where something looks wrong, check the FPGA source first. The upstream emulator 
 Written as the work goes, each ticked when it matches the finished emulator.
 
 - [x] `README.md`
-- [x] `gettingstarted.md`
+- [x] `usage.md`
 - [x] `limits.md`
 - [x] `components/*.md`
 - [x] `scripts/*.md`
@@ -381,7 +381,7 @@ Measured before starting, flat out on the board : BASIC's first screen 21MHz, AQ
 - **Changes in the middle of a line** won't show until the next, and an instruction can overrun a line. At normal speed a line is only about 30 instructions, so split screens may be a line out.
 - **File system details** (dates, 8.3 names, the order of directories, error codes) are where plusBASIC is most likely to differ. That is why phase 4 tests them on their own.
 - **The board's Ethernet** is new to these projects. It takes memory and time on core 1, and `https://` needs a good deal of internal RAM, so phase 11 measures with it running. GPIO35 is shared between the Ethernet and the BOOT button.
-- **Power over Ethernet** : the board's manual warns that connecting USB while it is powered that way will do damage. `gettingstarted.md` must say so.
+- **Power over Ethernet** : the board's manual warns that connecting USB while it is powered that way will do damage. `usage.md` must say so.
 - **The upstream project is still changing**. This plan is for the version named at the top ; a later `sysrom.bin` may expect later hardware.
 
 ## Decisions

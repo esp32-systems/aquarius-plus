@@ -2,11 +2,18 @@
 
 What has changed, newest first ; `git log` has the details.
 
+## 25th December 2026
+
+### The C128 is the reference design
+
+- The shared parts (`common`, `display`, `storage`, `sound`'s header, the board's build and the PC's `runtime`) are the C128's newer ones.
+- The documents are arranged as the C128's are, with `todo.md`, `enhancements.md` and `validation.md` added.
+
 ## 23rd December 2026
 
 ### Phase 13 : documents
 
-- `README.md`, `gettingstarted.md`, and a document for each component and script.
+- `README.md`, `usage.md`, and a document for each component and script.
 - `control.py` has `cartridge` and `network`.
 - The board's clock could be seconds slow for a while after it started : it asked for the time before it had an address.
 
@@ -89,5 +96,5 @@ What has changed, newest first ; `git log` has the details.
 
 ### The start
 
-- The plan (`plan.md`) is agreed, and the repository is started.
+- The plan (`plans.md`) is agreed, and the repository is started.
 - `aistatus.md`, the state of the project, and this file.

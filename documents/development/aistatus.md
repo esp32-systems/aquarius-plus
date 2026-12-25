@@ -1,16 +1,18 @@
 # Status, for an AI picking this up
 
-Started 23rd December 2026, so that another model (or person) can carry on. It stands alone : read this first, then `plan.md`, then the document for the part you are working on.
+Started 23rd December 2026, so that another model (or person) can carry on. It stands alone : read this first, then `plans.md`, then the document for the part you are working on.
 
 Keep it up to date : at the end of each phase, and when you finish a piece of work, change "Where it is now" and "What is left". What has changed goes in `changes.md`.
+
+**The Commodore 128 (`/aux/systems/commodore-128`) is the reference design** for all of these emulators. `/aux/systems/reference.md` says what that is : layout, build, modules, comments, documents, and how the work is done. Follow it. What is outstanding is in `../todo.md`.
 
 ## What it is
 
 An emulator of the Aquarius+ (https://github.com/fvdhoef/aquarius-plus) : a Z80, 512K of RAM, text, tiles, bitmaps and sprites, two AY-3-8910s, and an ESP32 that gives it files and the network. It is to run on the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card) and, from the same code, on a PC with SDL3. Only the hardware layer differs. It is C, with Python scripts.
 
-`gettingstarted.md` is how to use it, `components/` has each part, and `scripts/README.md` all the tests.
+`usage.md` is how to use it, `components/` has each part, and `tests.md` all the tests.
 
-The owner is Paul Robson. The `pascal` directory isn't part of this, and somebody else's work goes on there : leave it alone, and don't commit it (so no `git add -A`). The repository is local : there is nowhere it is pushed to.
+The owner is Paul Robson. The `pascal` directory isn't part of this, and somebody else's work goes on there : leave it alone, and don't commit it (so no `git add -A`).
 
 ## Where it is now
 
@@ -38,7 +40,7 @@ The owner is Paul Robson. The `pascal` directory isn't part of this, and somebod
 - Some of the old demos don't suit it : Gauntlet's `FILL SCREEN` goes to row 24 (it allows 23), and Bitmaps does `CLS` with the text off.
 - The mouse demo's pointer doesn't show, as its `SCREEN` leaves sprites off now.
 
-`plan.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
+`plans.md` has a tickbox for each part, ticked when that part is finished and checked. It is the exact state.
 
 ## Build and run
 
@@ -64,11 +66,12 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## Working rules
 
-- **Only the owner's own code is copied**, from the projects in `/aux/claude`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plan.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
+- Commit at the end of each stage, and push it : that is routine (the owner, 25th December 2026). There is no remote yet, so until there is, only commit.
+- **Only the owner's own code is copied**, from the projects in `/aux/claude` and `/aux/systems`. `c65-emulator` is the base. Parts of it are adapted from xemu, and are not used : `plans.md` lists them. Nobody else's code is copied. The upstream sources are read for facts, which are listed in `sources.md`. ROMs are data, and are fine.
 - Go from one phase to the next without stopping.
-- **Tick each part of `plan.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
+- **Tick each part of `plans.md` as it is done**, straight after the check that shows it, never several at the end. A part that only partly works is not ticked, and has a note saying what is wrong.
 - **On the board the Z80 has core 0**, with only what must be there (the machine, and short things between frames). Video, sound, USB and any new task go on core 1.
-- Commit at sensible points, to the local repository. Commit messages : `Part : what changed`, then why.
+- Commit messages : `Part : what changed`, then why.
 - Source files start with the boxed header (Name, Purpose, Date, Author). The style is the C65's : comments aligned in a column, `/** @brief */` on functions. New code is commented.
 - Documents are in short plain sentences, with " : " before an explanation. If something the user can see changes, change its document.
 - A new part has to be added in two places : `source/components/CMakeLists.txt` (board) and `source/runtime/CMakeLists.txt` (PC).
@@ -76,4 +79,4 @@ The board build takes about a minute, and downloads TinyUSB and ESP-IDF the firs
 
 ## What is left
 
-All of `plan.md` from phase 10.
+`../todo.md`.

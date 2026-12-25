@@ -31,6 +31,15 @@ In `documents/reference`, unchanged, from the same commit.
 | `default.chr` `latin1b.chr` | Character sets |
 | `ptplay.bin` | The music player plusBASIC uses |
 
+### May they be published?
+
+Checked on 25th December 2026. **Not all of them, as far as can be shown.**
+
+- The upstream repository is MIT, "Copyright (c) 2024 Frank van den Hoef". That covers its authors' own work, if its notice is kept with it.
+- **`sysrom_s2.bin` says "Copyright 1982 by Microsoft Inc. S2", and `sysrom.bin` "Copyright 1982 by Microsoft Inc. S3".** plusBASIC is built on Microsoft's BASIC. No permission from Microsoft was found, and an MIT licence from somebody else can't give it.
+- plusBASIC's own repository, https://github.com/RevCurtisP/AquariusPlus, has no licence.
+- `default.chr` may be the original Aquarius's characters : not checked.
+
 ## Code from elsewhere
 
 Everything else is the owner's, from other projects, except :

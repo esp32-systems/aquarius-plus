@@ -12,7 +12,7 @@
 //      A message is $80 to $F4, to start it, then a command and what it needs to $F5, a byte at
 //      a time. The command is done as soon as the last byte it needs comes, and the reply waits
 //      to be read from $F5. The Z80 sees it done at once, however long a file takes : the
-//      machine waits. Only the network's replies come later (esp32_files.c). documents/hardware.md has the commands.
+//      machine waits. Only the network's replies come later (esp32_files.c). documents/development/hardware.md has the commands.
 //
 
 #include <stdlib.h>

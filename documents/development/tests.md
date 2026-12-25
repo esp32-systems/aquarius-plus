@@ -4,7 +4,7 @@ Python 3 programs, in `source/scripts`, run on the PC.
 
 | Script | Does |
 | --- | --- |
-| [control.py](control.md) | Controls the emulator, on the board or the PC |
+| [control.py](../control.md) | Controls the emulator, on the board or the PC |
 | `boardlog.py [seconds] [-n]` | Restarts the board, and shows its log for a time (10 seconds). `-n` : without restarting it |
 | `mkroms.py <C file> <ROM> ...` | Makes the C file of the ROMs that are built in, from `documents/reference`. The build runs it |
 | `z80gen.py <directory>` | Makes the Z80's instructions, `source/components/z80/src/z80_*.h`. Run it after changing it |

@@ -36,13 +36,17 @@ make -C source/aquarius upload
 
 | | |
 | --- | --- |
-| `documents/gettingstarted.md` | How to build it and use it |
+| `documents/usage.md` | How to build it and use it |
 | `documents/limits.md` | How fast it is, and what is different |
-| `documents/hardware.md` | The Aquarius+'s hardware, as emulated |
+| `documents/todo.md` | What is still to be done |
+| `documents/enhancements.md` | What it has that a real one doesn't |
+| `documents/validation.md` | Programs that were tried |
+| `documents/development/hardware.md` | The Aquarius+'s hardware, as emulated |
 | `documents/components` | Each part of the emulator |
-| `documents/scripts` | The Python scripts |
-| `documents/sources.md` | Where the facts came from |
-| `documents/changes.md`, `plan.md`, `aistatus.md` | What has changed, the plan, and where it is now |
+| `documents/control.md` | Controlling it from a PC |
+| `documents/development/tests.md` | The scripts, and the tests |
+| `documents/development/sources.md` | Where the facts came from |
+| `documents/development/changes.md`, `plans.md`, `aistatus.md` | What has changed, the plan, and where it is now |
 
 ## Acknowledgements
 

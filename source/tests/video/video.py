@@ -14,7 +14,7 @@
 #
 #       The memory and registers are filled with random things, a frame is run, and the display
 #       is read back and compared, pixel by pixel, with what Model makes from the same things.
-#       Model is written from documents/hardware.md, not from the emulator : it is slow and
+#       Model is written from documents/development/hardware.md, not from the emulator : it is slow and
 #       simple. -r is the PC's emulator, run with -control ; without it, the board.
 #
 #       A part is one of PARTS, below ; with none given, all of them. If a picture is wrong,

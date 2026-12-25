@@ -2,7 +2,7 @@
 
 `source/components/aquarius`
 
-The Aquarius+ itself : its memory and ports, running it in real time, and what is around it. `documents/hardware.md` describes the hardware.
+The Aquarius+ itself : its memory and ports, running it in real time, and what is around it. `documents/development/hardware.md` describes the hardware.
 
 ## Required Modules
 

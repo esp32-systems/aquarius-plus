@@ -30,6 +30,7 @@ typedef struct _fsobjectInfo {                                                  
     uint32_t size;
     uint16_t date,time;                                                             // When it was changed, as FAT has it (hardware.md)
     bool isHidden;                                                                  // Hidden, or a system file
+    bool isProtected;                                                               // Read only
     char name[FS_MAXFILENAMESIZE+1];
 } FSOBJECTINFO;
 
@@ -53,7 +54,7 @@ APIX int32_t FSTell(int32_t handle);
 APIX int32_t FSClose(int32_t handle);
 
 //
-//      Added for the Aquarius+'s ESP32, which says more about what went wrong. FSOpen() is
+//      Added for the Aquarius+ emulator's ESP32, which says more about what went wrong. FSOpen() is
 //      FSOpenMode() to read and write.
 //
 #define FSMODE_READ         (0x01)
@@ -66,9 +67,13 @@ APIX int32_t FSClose(int32_t handle);
 
 APIX int32_t FSOpenMode(char *fileName,int mode);
 APIX int32_t FSSize(int32_t handle);
+APIX int32_t FSSync(int32_t handle);                                                // Everything written is really on the card
+APIX int32_t FSFastSeek(int32_t handle);                                            // It's big, and won't change size : seek quickly
 APIX int32_t FSStatus(char *fileName,FSOBJECTINFO *fso);                            // (Not for the root directory)
 APIX int32_t FSRemove(char *fileName);                                              // A file, or an empty directory
 APIX int32_t FSGetShortName(char *fileName,char *shortName);                        // Its 8.3 name
+APIX int32_t FSProtect(char *fileName,bool on);                                     // Make it read only, or not
+APIX uint32_t FSFreeSpace(void);                                                    // In K. 0 if it isn't known
 
 #define FSERR_BADNAME       (-1)                                                    // Bad file name.
 #define FSERR_SYSTEM        (-2)                                                    // System error.

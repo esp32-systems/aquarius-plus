@@ -131,7 +131,7 @@ The first two USB gamepads are the two hand controllers : the stick or D-pad is 
 
 ## control.py
 
-`source/scripts/control.py` controls it from the PC : files on the card, typing, the screen, memory, pictures. `-r` is the emulator on the PC, started with `-control` ; without it, the board. [scripts/control.md](scripts/control.md) has all of it.
+`source/scripts/control.py` controls it from the PC : files on the card, typing, the screen, memory, pictures. `-r` is the emulator on the PC, started with `-control` ; without it, the board. [control.md](control.md) has all of it.
 
 ```
 control.py put game.aqx /games/                     copy a file to the card

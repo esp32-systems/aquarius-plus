@@ -11,7 +11,7 @@
 //
 //      It is the Aquarius+'s, in its FPGA, which isn't quite a real one : half a wave is the
 //      period + 1 counts, so a period of 0 is the fastest, not the slowest. See
-//      documents/hardware.md. The machine has the two I/O ports, not this.
+//      documents/development/hardware.md. The machine has the two I/O ports, not this.
 //
 
 #pragma once
