@@ -35,8 +35,7 @@ def Files(romfs):                                                               
     while romfs[at] != 0:
         size,offset,length,_,_,packed = struct.unpack_from("<BIIHHI",romfs,at)
         name = romfs[at + 17:at + size].rstrip(b"\0").decode()
-        filters = [ { "id":lzma.FILTER_LZMA2,"dict_size":8192 } ]
-        files[name] = lzma.decompress(romfs[offset:offset + packed],lzma.FORMAT_RAW,filters = filters)[:length]
+        files[name] = lzma.decompress(romfs[offset:offset + packed])[:length]
         at += size
     return files
 
