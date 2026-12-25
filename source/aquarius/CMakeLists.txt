@@ -1,1 +1,1 @@
-idf_component_register(SRCS main.c aquarius_roms.c REQUIRES components)
+idf_component_register(SRCS main.c menu.c settings.c REQUIRES components)

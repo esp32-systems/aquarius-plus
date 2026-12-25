@@ -13,7 +13,7 @@
 //      the interrupts, and AQVDrawLine() at the end of it, which draws it on the display. On
 //      the board core 1 does the drawing, from a copy of the registers (aqvideo_output.c).
 //
-//      See documents/hardware.md for the hardware, documents/components/aqvideo.md for this.
+//      See documents/development/hardware.md for the hardware, documents/components/aqvideo.md for this.
 //
 
 #pragma once

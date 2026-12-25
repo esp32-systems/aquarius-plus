@@ -182,6 +182,9 @@ static uint8_t _Character(uint8_t code,uint8_t modifiers) {
     return c;
 }
 
+static bool (*keyFilter)(uint8_t usbCode) = NULL;                                   // The menu's
+void AQSetKeyFilter(bool (*filter)(uint8_t usbCode)) { keyFilter = filter; }
+
 /**
  * @brief      A key has gone down or up.
  */
@@ -191,7 +194,7 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     #endif
     if (isDown && code == KEY_ESC && (modifiers & MOD_CTRL)) { AQRestart(false);return; } // The reset key
 
-    if (isDown && AQMenuKey(code)) return;                                          // It is the menu's.
+    if (isDown && keyFilter != NULL && keyFilter(code)) return;                     // It is the menu's.
     if (AQControllerKey(code,isDown)) return;                                       // It is the hand controller's.
     uint8_t key = code;                                                             // Either SHIFT, CTRL, ALT or GUI
     bool down = isDown;

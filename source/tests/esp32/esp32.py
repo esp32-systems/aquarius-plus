@@ -241,7 +241,7 @@ def Directories():
 
 def BuiltIn():
     Send(0x01)
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../../documents/reference/")
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../../build/roms/aquarius/")
     names = ["boot.bin","default.chr","latin1b.chr","ptplay.bin","sysrom.bin","sysrom_s2.bin"]
     Check("directory",List(0x16,"esp:"),names)
     Check("wildcard",List(0x16,"ESP:*.CHR"),["default.chr","latin1b.chr"])

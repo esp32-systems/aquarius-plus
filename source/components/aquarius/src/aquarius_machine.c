@@ -14,7 +14,7 @@
 //      a bank register changes, or the text RAM's page does, so an access is one lookup.
 //
 //      A frame is 263 lines (the last one half as long) of 227.5 T-states at normal speed.
-//      Each line the Z80 runs for its time, then the line is drawn. See documents/hardware.md.
+//      Each line the Z80 runs for its time, then the line is drawn. See documents/development/hardware.md.
 //
 
 #include <string.h>
@@ -356,7 +356,7 @@ static void _DebugInfo(int line,char *buffer) {
 /**
  * @brief      Set up the machine, and turn it on.
  *
- * @param[in]  roms  Those built in
+ * @param[in]  roms  All of them
  *
  * @return     false if there is no memory, or the boot ROM is missing.
  */
@@ -370,7 +370,6 @@ bool AQInitialise(const AQROM *roms) {
     memset(nothing,0xFF,sizeof(nothing));
     AQVInitialise();
     AQKeyboardInitialise();
-    AQMenuInitialise(roms);
     if (!ESPInitialise(roms)) { LOG("No memory for the ESP32");return false; }
     #ifdef CPU_DEBUGGER
     DBGSetMachine(AQReadMemory,_DebugInfo,_DebugReset);

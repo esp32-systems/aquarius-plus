@@ -11,7 +11,7 @@ common, z80, aqvideo, ay8910, esp32, network, keyboard, hid, sound, storage, dis
 ## Usage
 
 ```c
-if (!AQInitialise(aquariusROMs)) return 1;                  // The ROMs, made by mkroms.py
+if (!AQInitialise(aquariusROMs)) return 1;                  // The ROMs, from the storage
 SNDSetSource(AQSoundRender);
 while (COMAppRunning()) {
     AQUpdate();                                             // Runs a frame, if it is time to
@@ -40,5 +40,5 @@ while (COMAppRunning()) {
 | `src/aquarius_keyboard.c` | The key matrix, the keyboard buffer, and typing |
 | `src/aquarius_sound.c` | The AYs, the DAC and the beeper |
 | `src/aquarius_input.c` | Hand controllers, gamepads and the mouse |
-| `src/aquarius_menu.c` | The menu, and cartridges |
-| `src/aquarius_settings.c` | `aqplus.cfg` |
+| `src/aquarius_cartridge.c` | Cartridges, from files |
+| `source/aquarius/menu.c`, `settings.c` | The menu, and `aqplus.cfg`. They are in the application, not here |

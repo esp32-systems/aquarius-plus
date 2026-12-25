@@ -15,7 +15,7 @@
 #
 # *******************************************************************************************
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage z80 aqvideo ay8910 network esp32 aquarius control)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage roms z80 aqvideo ay8910 network esp32 aquarius control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)

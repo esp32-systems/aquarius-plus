@@ -58,7 +58,7 @@ make -C source/tests/sound                     the sound (sound/play.py for what
 python3 source/scripts/boardlog.py 10        reset the board, and show its log for 10 seconds
 ```
 
-The board build takes about a minute, and downloads TinyUSB and ESP-IDF the first time. `source/scripts/mkroms.py` makes `source/aquarius/aquarius_roms.c`, which isn't committed, from `documents/reference`.
+The board build takes about a minute, and downloads TinyUSB and ESP-IDF the first time. The ROMs aren't built in : `../roms.md`.
 
 ## The upstream emulator
 

@@ -1,6 +1,6 @@
 # Getting Started
 
-This emulates the Aquarius+. It starts in plusBASIC, from the Aquarius+'s own ROMs, which are built in.
+This emulates the Aquarius+. It starts in plusBASIC, from the Aquarius+'s own ROMs.
 
 There are two ways to run it, which behave the same :
 
@@ -11,6 +11,7 @@ What is different from a real one is in `limits.md`.
 
 ## What you need
 
+- **The Aquarius+'s ROMs**, which aren't included. `python3 source/scripts/getroms.py` gets them for the PC. On the board they go in `/roms/aquarius/` on the SD card. See `roms.md`.
 - For the PC : make, CMake, a C compiler, Python 3, SDL3's development files, and libcurl's. (Without libcurl, `http://` addresses give an error.)
 - For the board : PlatformIO. The first build downloads ESP-IDF, a few GB. `make serial` needs picocom.
 - For `control.py` with the board : pyserial (`pip install pyserial`).

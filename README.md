@@ -2,7 +2,7 @@
 
 ### Aquarius+ emulation on the ESP32-P4-PC board
 
-This is an emulator for the [Aquarius+](https://github.com/fvdhoef/aquarius-plus), a modern computer that grew out of Mattel's Aquarius : its Z80, 512K of RAM, video (text, tiles, bitmaps and sprites), two AY-3-8910 sound chips, and the ESP32 that gives it files and the network. Its ROMs are built in, so it starts in plusBASIC. It runs on the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card) and, the same code, on a PC.
+This is an emulator for the [Aquarius+](https://github.com/fvdhoef/aquarius-plus), a modern computer that grew out of Mattel's Aquarius : its Z80, 512K of RAM, video (text, tiles, bitmaps and sprites), two AY-3-8910 sound chips, and the ESP32 that gives it files and the network. It starts in plusBASIC. Its ROMs aren't here : `documents/roms.md` says how to get them, and where they go.It runs on the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card) and, the same code, on a PC.
 
 `documents/limits.md` has how fast it is, and what differs from a real one.
 
@@ -54,4 +54,4 @@ make -C source/aquarius upload
 - Frank van den Hoef's Aquarius+, and Curtis Kaylor's plusBASIC.
 - The authors of the demos and games it was tested with, which are on the Aquarius+'s own SD card.
 
-The emulator is by Paul Robson and claude.ai. None of the Aquarius+'s code is in it, but for the ROMs, which are its authors'.
+The emulator is by Paul Robson and claude.ai. None of the Aquarius+'s code is in it.

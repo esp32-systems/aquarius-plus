@@ -288,7 +288,7 @@ void ESPReset(void) {
 /**
  * @brief      Start it.
  *
- * @param[in]  roms  Those built in, which are esp: 's files
+ * @param[in]  roms  The machine's, which are esp: 's files
  *
  * @return     false if there is no memory.
  */

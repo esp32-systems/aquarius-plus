@@ -11,6 +11,7 @@
 
 #include "aquarius_module_local.h"
 #include "aqvideo_module.h"
+#include "commit.h"                                                                 // BUILD_COMMIT (made by the build)
 #include "sound_module.h"
 #ifdef CPU_DEBUGGER
 #include "z80_debugger.h"
@@ -65,6 +66,7 @@ uint32_t AQFramesLeft(void) { return framesLeft; }
  */
 void AQDrawNextFrame(void) { drawNext = true;AQVRedrawAll(); }
 
+const char *AQBuildCommit(void) { return BUILD_COMMIT; }
 const AQSTATISTICS *AQGetStatistics(void) { return &statistics; }
 
 /**
@@ -76,8 +78,6 @@ bool KEEPINRAM(AQUpdate)(void) {
     static uint64_t lastDrawn = 0;
     AQKeyboardUpdate();
     AQInputUpdate();
-    AQMenuUpdate();
-    if (AQMenuIsOpen()) return false;
     if (paused && framesLeft == 0) return false;
     const uint64_t frameTime = AQ_FRAME_NUMERATOR / AQ_FRAME_DIVISOR;
     uint64_t now = COMClockMicroseconds();

@@ -16,7 +16,7 @@
 
 #include "common_module.h"
 
-typedef struct _AQROM {                                                             // A ROM built in (mkroms.py)
+typedef struct _AQROM {                                                             // A ROM, or a file of esp:
     const char *name;                                                               // NULL ends the list
     const uint8_t *data;
     uint32_t size;
@@ -86,11 +86,8 @@ void AQKeyboardSetMode(int mode);
 int AQKeyboardGetMode(void);
 
 //
-//      The settings' file (aquarius_settings.c)
+//      The mouse and gamepads (aquarius_input.c)
 //
-void AQLoadSettings(void);
-bool AQSaveSettings(void);
-
 #define AQ_MOUSE_SPEEDS     (8)                                                     // The divisor can be 1 to this.
 #define AQ_MOUSE_DIVISOR    (4)                                                     // To start with
 bool AQGetMouse(uint8_t data[5]);                                                   // For GETMOUSE, false if there isn't one
@@ -101,17 +98,17 @@ void AQSetKeyboardController(bool on);                                          
 bool AQGetKeyboardController(void);                                                 // first hand controller.
 
 //
-//      The menu (aquarius_menu.c)
+//      Cartridges (aquarius_cartridge.c)
 //
-#define AQ_MENU_COLUMNS     (36)
-#define AQ_MENU_ROWS        (18)
-
-void AQMenuOpen(void);
-void AQMenuClose(void);
-bool AQMenuIsOpen(void);                                                            // The Aquarius+ is stopped.
-const char *AQMenuGetText(int row);                                                 // What it shows (control.py)
 const char *AQLoadCartridge(const char *name);                                      // NULL, or why not. NULL takes it out
-int AQMenuGetSelected(void);                                                        // The row chosen
+const char *AQGetCartridgeName(void);                                               // "" for none
+
+//
+//      What the application's menu needs. It is given each key first : true if it is for the menu, and the
+//      Aquarius+ shouldn't have it.
+//
+void AQSetKeyFilter(bool (*filter)(uint8_t usbCode));
+const char *AQBuildCommit(void);                                                    // The git commit it was built from
 
 bool AQType(const uint8_t *text,int length);                                        // false : there is no room
 int AQTypingLeft(void);

@@ -25,6 +25,7 @@
 //
 
 #include "aqplus.h"
+#include "menu.h"
 #include <string.h>
 #include <stdlib.h>
 #ifdef CPU_DEBUGGER
@@ -33,7 +34,16 @@
 
 #define WAV_FRAME       (1024)                                                      // Room for a frame's pairs of samples
 
-extern const AQROM aquariusROMs[];                                                  // aquarius_roms.c, made from the ROMs.
+#define ROMS            (7)
+
+static ROMFILE romFiles[ROMS + 1] = {
+    { "fpgarom.bin",256 },{ "boot.bin",739 },{ "default.chr",2048 },{ "latin1b.chr",2048 },
+    { "sysrom.bin",65536 },{ "sysrom_s2.bin",8192 },{ "ptplay.bin",1792 },{ NULL }
+};
+static const uint16_t dates[ROMS][2] = {                                            // The date and time of each, on the real one
+    { 0x21,0 },{ 0x5D2C,0x79ED },{ 0x5956,0x732E },{ 0x5A98,0x6AA0 },{ 0x5CFE,0x4390 },{ 0x5956,0x732E },{ 0x5958,0x72E2 }
+};
+static AQROM aquariusROMs[ROMS + 1];                                                // The same, for the machine
 
 static uint32_t framesWanted = 0;                                                   // -frames, 0 for no limit
 static const char *testFile = NULL;
@@ -127,6 +137,22 @@ static void _WriteWav(bool end) {
 }
 
 /**
+ * @brief      Load the ROMs.
+ *
+ * @return     false if they can't be.
+ */
+static bool _LoadROMs(void) {
+    CTLSetWaiting(true);
+    if (!ROMLoad("aquarius",romFiles,CTLUpdate)) return false;
+    CTLSetWaiting(false);
+    for (int i = 0;i < ROMS;i++) {
+        const AQROM rom = { romFiles[i].name,romFiles[i].data,romFiles[i].size,dates[i][0],dates[i][1] };
+        aquariusROMs[i] = rom;
+    }
+    return true;
+}
+
+/**
  * @brief      Run the Aquarius+.
  *
  * @return     Never returns on the board.
@@ -136,7 +162,10 @@ int MAINPROGRAM(void) {
     HIDInitialise();
     SNDInitialise();
     STGInitialise();
-    AQLoadSettings();
+    if (!_LoadROMs()) return 1;
+    static const CTLMENU menu = { MEN_ROWS,MEN_COLUMNS,MENIsOpen,MENGetSelected,MENGetText };
+    CTLSetMenu(&menu);AQSetKeyFilter(MENKey);MENInitialise(aquariusROMs);
+    SETLoad();
     NETInitialise();
     _Options();
     if (!AQInitialise(aquariusROMs)) return 1;
@@ -148,6 +177,7 @@ int MAINPROGRAM(void) {
     LOG("Aquarius+ started");
     while (COMAppRunning()) {
         CTLUpdate();                                                                // Commands from the PC
+        if (MENUpdate()) { COMUpdate();continue; }                                  // It is open : the Aquarius+ is stopped
         bool frame = AQUpdate();
         if (frame && wavFile != NULL) _WriteWav(false);
         if (frame && framesWanted != 0 && AQGetFrameCount() >= framesWanted) break;

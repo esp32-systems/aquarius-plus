@@ -412,11 +412,14 @@ static void _Network(void) {
     _Reply("OK");_AddText(" %X ",NETGetState());strcat(reply,NETGetAddress());
 }
 
+static const CTLMENU *menu = NULL;
+void CTLSetMenu(const CTLMENU *m) { menu = m; }
+
 static void _Menu(void) {
     _Reply("OK");
-    if (!AQMenuIsOpen()) return;
-    _AddText(" %X ",AQMenuGetSelected());
-    for (int row = 0;row < AQ_MENU_ROWS;row++) _AddHex((const uint8_t *)AQMenuGetText(row),AQ_MENU_COLUMNS);
+    if (menu == NULL || !menu->isOpen()) return;
+    _AddText(" %X ",menu->selected());
+    for (int row = 0;row < menu->rows;row++) _AddHex((const uint8_t *)menu->text(row),menu->columns);
 }
 
 static void _Screen(void) {
@@ -524,6 +527,15 @@ static void _Line(void) {
 //
 // *******************************************************************************************
 
+static bool waiting = false;                                                        // For the ROMs : there is no machine
+void CTLSetWaiting(bool on) { waiting = on; }
+
+static bool _IsForFiles(const char *word) {
+    static const char *words[] = { "HELLO","BYE","DIR","READ","WRITE","ZERO","CREATE","DELETE","MKDIR","RENAME","LINE" };
+    for (unsigned i = 0;i < sizeof(words) / sizeof(words[0]);i++) if (strcmp(word,words[i]) == 0) return true;
+    return false;
+}
+
 static void _Execute(void) {
     argumentCount = 0;                                                              // Split into words.
     char *p = command;
@@ -542,6 +554,8 @@ static void _Execute(void) {
         snprintf(reply,LINE_SIZE,"OK AQPLUSCONTROL %d",VERSION);
     } else if (!connected) {                                                        // Anything else first : ignored.
         return;
+    } else if (waiting && strcmp(word,"STATUS") == 0) { _Reply("OK 1 0 0");                 // Paused
+    } else if (waiting && !_IsForFiles(word)) { _Error("it is waiting for its ROMs",0);
     } else if (strcmp(word,"BYE") == 0) { _Reply("OK"); }
     else if (strcmp(word,"STATUS") == 0) { _Reply("OK");_AddText(" %d",AQIsPaused());_AddText(" %X",AQFramesLeft());_AddText(" %X",AQGetFrameCount()); }
     else if (strcmp(word,"DIR") == 0) _Dir();

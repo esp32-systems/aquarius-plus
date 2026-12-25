@@ -51,7 +51,7 @@ add_compile_options(-Wall -Wno-unused-variable -Wno-unused-function -Werror -Wno
 include_directories(include)
 set(LIBDIR ${ROOTDIR}/components)
 include_directories(${LIBDIR}/include)
-foreach(part common display usb keyboard hid sound storage z80 aqvideo ay8910 network esp32 aquarius control)
+foreach(part common display usb keyboard hid sound storage roms z80 aqvideo ay8910 network esp32 aquarius control)
     include_directories(${LIBDIR}/${part}/include)
 endforeach()
 
@@ -90,8 +90,10 @@ include_directories(${CMAKE_BINARY_DIR}/generated)
 include_directories(${LIBDIR}/z80/debugger)
 
 file(GLOB_RECURSE SHARED_LIB
+    "${LIBDIR}/common/src/font.c"
     "${LIBDIR}/keyboard/src/*.c"
     "${LIBDIR}/hid/src/*.c"
+    "${LIBDIR}/roms/src/*.c"
     "${LIBDIR}/z80/src/*.c"
     "${LIBDIR}/aqvideo/src/*.c"
     "${LIBDIR}/ay8910/src/*.c"

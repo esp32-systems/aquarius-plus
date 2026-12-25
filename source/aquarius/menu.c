@@ -1,7 +1,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Name :      aquarius_menu.c
+//      Name :      menu.c
 //      Purpose :   The menu : resetting, and the emulator's settings.
 //      Date :      23rd December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
@@ -27,25 +27,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include "aquarius_module_local.h"
+#include "menu.h"
+#include "aquarius_module.h"
 #include "aqvideo_module.h"
 #include "display_module.h"
 #include "network_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
 #include "usb_keycodes.h"
-#include "commit.h"                                                                 // BUILD_COMMIT (made by the build)
 #ifdef CPU_DEBUGGER
 #include "z80_debugger.h"
 #endif
 
-#define COLUMNS         (AQ_MENU_COLUMNS)                                           // Characters across
-#define ROWS            (AQ_MENU_ROWS)                                              // and down
+#define COLUMNS         (MEN_COLUMNS)                                           // Characters across
+#define ROWS            (MEN_ROWS)                                              // and down
 #define FIRST_ROW       (2)                                                         // Of the items
 #define VALUE_COLUMN    (22)                                                        // Where their values are
 #define LIST_ROWS       (ROWS - FIRST_ROW - 2)                                      // Of the list of cartridges
 #define MAX_ENTRIES     (256)
-#define CART_MAX        (0x10000)
 #define SCALE           (3)                                                         // Pixel size
 #define CELL            (8 * SCALE)                                                 // A character's size
 #define BOX_WIDTH       ((COLUMNS + 2) * CELL)                                      // With a character's border
@@ -85,7 +84,6 @@ static bool browsing = false;                                                   
 static ENTRY *entries = NULL;                                                       // What is in the directory
 static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
 static char directory[FS_MAXFILENAMESIZE+1] = "/";
-static char cartridgeName[COLUMNS+1] = "";                                          // What is in it, "" for none
 static char message[COLUMNS+1] = "";                                                // Said until the next key
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
 
@@ -102,8 +100,8 @@ static void _Say(const char *format,...) {
     va_end(args);
 }
 
-static void _WarmReset(void) { AQMenuClose();AQRestart(false); }
-static void _ColdReset(void) { AQMenuClose();AQRestart(true); }
+static void _WarmReset(void) { MENClose();AQRestart(false); }
+static void _ColdReset(void) { MENClose();AQRestart(true); }
 
 //
 //      Speed : normal, never slower than 7.16MHz, or as fast as it will go.
@@ -216,7 +214,7 @@ static const ITEM items[] = {
     { NULL,NULL,NULL,NULL },
     { "Cartridge",_Cartridge,NULL,_Browse },
     { "Save the text screen",NULL,NULL,_Screenshot },
-    { "Close",NULL,NULL,AQMenuClose }
+    { "Close",NULL,NULL,MENClose }
 };
 
 #define ITEMS           ((int)(sizeof(items) / sizeof(ITEM)))
@@ -272,34 +270,7 @@ static void _Browse(void) {
     _ReadDirectory();
 }
 
-/**
- * @brief      Put in a cartridge from the storage, or take it out.
- *
- * @param[in]  name  The file, or NULL for none
- *
- * @return     NULL, or why it can't be. It needs AQRestart(true) to be used.
- */
-const char *AQLoadCartridge(const char *name) {
-    cartridgeName[0] = '\0';
-    if (name == NULL) { AQSetCartridge(NULL,0);return NULL; }
-    FSOBJECTINFO info;
-    if (FSStatus((char *)name,&info) != 0 || info.isDirectory) return "It can't be read";
-    if (info.size == 0 || info.size > CART_MAX) return "It isn't a cartridge (64K at most)";
-    uint8_t *data = malloc(info.size);
-    if (data == NULL) return "There is no memory for it";
-    int32_t h = FSOpenMode((char *)name,FSMODE_READ);
-    bool ok = h >= 0 && FSRead(h,data,info.size) == (int32_t)info.size;
-    if (h >= 0) FSClose(h);
-    if (ok) {
-        AQSetCartridge(data,info.size);
-        const char *slash = strrchr(name,'/');
-        snprintf(cartridgeName,sizeof(cartridgeName),"%s",slash == NULL ? name : slash + 1);
-    }
-    free(data);
-    return ok ? NULL : "It can't be read";
-}
-
-static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",cartridgeName[0] ? cartridgeName : "None"); }
+static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",AQGetCartridgeName()[0] ? AQGetCartridgeName() : "None"); }
 
 /**
  * @brief      Return, on the list.
@@ -385,10 +356,10 @@ static void _Draw(void) {
     DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,COLOUR_BORDER);
     for (int row = 0;row < ROWS;row++) {
         uint32_t ink = (row == 0) ? COLOUR_TITLE : COLOUR_INK,paper = COLOUR_PAPER;
-        if (row == AQMenuGetSelected()) { paper = ink;ink = COLOUR_PAPER; }
+        if (row == MENGetSelected()) { paper = ink;ink = COLOUR_PAPER; }
         for (int column = 0;column < COLUMNS;column++) _DrawCharacter(fb,column,row,text[row][column],ink,paper);
     }
-    const char *commit = BUILD_COMMIT;                                              // In the frame's bottom edge, on the right
+    const char *commit = AQBuildCommit();                                              // In the frame's bottom edge, on the right
     int start = COLUMNS + 1 - (int)strlen(commit);
     for (int i = 0;commit[i] != '\0';i++) _DrawCharacter(fb,start + i,ROWS,commit[i],COLOUR_PAPER,COLOUR_BORDER);
     DSPFlush(BOX_Y,BOX_HEIGHT);
@@ -403,18 +374,18 @@ static void _Draw(void) {
 /**
  * @brief      Set it up.
  *
- * @param[in]  roms  The ROMs built in, for its font
+ * @param[in]  roms  The ROMs, for its font
  */
-void AQMenuInitialise(const AQROM *roms) {
+void MENInitialise(const AQROM *roms) {
     for (;roms->name != NULL;roms++) if (strcmp(roms->name,"default.chr") == 0) font = roms->data;
 }
 
-bool AQMenuIsOpen(void) { return open; }
+bool MENIsOpen(void) { return open; }
 
 /**
  * @brief      Open it, if the display is the Aquarius+'s.
  */
-void AQMenuOpen(void) {
+void MENOpen(void) {
     #ifdef CPU_DEBUGGER
     if (DBGIsShowing()) return;
     #endif
@@ -423,10 +394,10 @@ void AQMenuOpen(void) {
     SNDMute(true);
 }
 
-void AQMenuClose(void) {
+void MENClose(void) {
     if (!open) return;
     open = false;
-    if (settingsChanged && !AQSaveSettings()) LOG("Can't save the settings");
+    if (settingsChanged && !SETSave()) LOG("Can't save the settings");
     settingsChanged = false;
     SNDMute(AQIsPaused());
     AQSetSpeed(AQGetRunSpeed());                                                    // (Time starts again from now.)
@@ -435,13 +406,16 @@ void AQMenuClose(void) {
 
 /**
  * @brief      Draw it if it has changed. Call it all the time.
+ *
+ * @return     true if it is open, so the Aquarius+ is stopped.
  */
-void AQMenuUpdate(void) {
+bool MENUpdate(void) {
     if (open && !browsing && NETGetState() != networkState) changed = true;
-    if (!open || !changed) return;
+    if (!open || !changed) return open;
     if (redraw) { redraw = false;AQVRedrawAll();AQDrawNextFrame();AQRunFrame(true); }
     changed = false;
     _Draw();
+    return true;
 }
 
 /**
@@ -449,12 +423,12 @@ void AQMenuUpdate(void) {
  *
  * @return     A row of COLUMNS characters.
  */
-const char *AQMenuGetText(int row) {
-    AQMenuUpdate();
+const char *MENGetText(int row) {
+    MENUpdate();
     return text[row];
 }
 
-int AQMenuGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected); }
+int MENGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected); }
 
 /**
  * @brief      A key, when the list of cartridges is shown.
@@ -479,9 +453,9 @@ static void _BrowseKey(uint8_t code) {
  *
  * @return     true if it was for the menu, and the Aquarius+ shouldn't have it.
  */
-bool AQMenuKey(uint8_t code) {
+bool MENKey(uint8_t code) {
     if (code == KEY_SYSRQ) {
-        if (open) AQMenuClose(); else AQMenuOpen();
+        if (open) MENClose(); else MENOpen();
         return true;
     }
     if (!open) return false;
@@ -502,7 +476,7 @@ bool AQMenuKey(uint8_t code) {
             if (item->change != NULL) { item->change(direction);settingsChanged = true; }
             break;
         case KEY_ESC:
-            AQMenuClose();break;
+            MENClose();break;
     }
     return true;
 }

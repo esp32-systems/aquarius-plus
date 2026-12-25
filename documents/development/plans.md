@@ -12,7 +12,7 @@ Both have the menu, the debugger and `control.py`.
 ## Ground rules
 
 - **Only the owner's own code is copied**, from the projects in `/aux/claude`. Nobody else's is, even where a copy of it is in one of those projects. The Aquarius+ repository has its own emulator, FPGA source and ESP32 firmware : they are read for facts (registers, timing, message formats), and each fact used is listed in `documents/development/sources.md`.
-- **The ROMs are data**, and are built in, as the C65's is. See "The ROMs".
+- **The ROMs are data**, on the SD card : `../roms.md`. (They were built in until 25th December 2026.) See "The ROMs".
 - **Where the sources disagree, the FPGA source wins**, because it is the machine. Then the ESP32 firmware, then the wiki, then the upstream emulator.
 - **Accuracy** : a line at a time, as the C65 and PV-1000. The aim is that plusBASIC, the games and the demos on the Aquarius+ SD card run properly, at the right speed.
 - **Style** : the boxed file header, `/** @brief */` comments, one component per chip, documents in short plain sentences. The layout is the C65's, as reorganised (`source/components`).
@@ -388,7 +388,7 @@ Measured before starting, flat out on the board : BASIC's first screen 21MHz, AQ
 
 Made :
 
-- The ROMs can be used, and are built in.
+- The ROMs can be used. They aren't built in : `../roms.md`.
 - Only the owner's own code is copied in.
 - The C65 is the base.
 - Scroll Lock is the debugger, Print Screen the menu.

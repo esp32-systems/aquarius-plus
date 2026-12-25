@@ -1,7 +1,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Name :      aquarius_settings.c
+//      Name :      settings.c
 //      Purpose :   Keeps the menu's settings in a file on the storage.
 //      Date :      23rd December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
@@ -18,7 +18,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "aquarius_module_local.h"
+#include "menu.h"
+#include "aquarius_module.h"
 #include "aqvideo_module.h"
 #include "network_module.h"
 #include "storage_module.h"
@@ -57,7 +58,7 @@ static const struct {
 /**
  * @brief      Read the settings, if there are any. The storage must have been started.
  */
-void AQLoadSettings(void) {
+void SETLoad(void) {
     char data[FILE_SIZE+1],name[16];
     int value;
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_READ) : -1;
@@ -78,7 +79,7 @@ void AQLoadSettings(void) {
  *
  * @return     false if they can't be.
  */
-bool AQSaveSettings(void) {
+bool SETSave(void) {
     char data[FILE_SIZE];
     int size = 0;
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
