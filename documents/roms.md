@@ -1,6 +1,6 @@
 # ROMs
 
-The Aquarius+ needs seven. They aren't in the repository (but are in its older commits), or built in.
+The Aquarius+ needs seven. None is in the repository, or built in.
 
 ## Where they go
 

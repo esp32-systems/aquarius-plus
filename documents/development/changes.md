@@ -7,6 +7,7 @@ What has changed, newest first ; `git log` has the details.
 ### ROMs are files on the SD card
 
 - They aren't built in. Each is a file in `/roms/aquarius/`, read when it starts (`components/roms`). It lists any that are missing, and waits. `../roms.md`.
+- The ROMs were taken out of the history too, at the owner's request, so every commit's ID from before then has changed.
 - `getroms.py` fetches them, and `control.py roms` sends them to the board.
 - The menu and settings are in the application, `source/aquarius`. The machine is given the menu's key handler (`AQSetKeyFilter()`), and `control` its text (`CTLSetMenu()`).
 

@@ -20,7 +20,7 @@ Where the wiki and the upstream emulator differ from the FPGA :
 
 ## The ROMs
 
-From the same commit, unchanged. They were in `documents/reference` until 25th December 2026, and are still in the older commits. `../roms.md` says where they go now.
+From the same commit, unchanged. They were in `documents/reference` until 25th December 2026, and were then taken out of the history as well. `../roms.md` says where they go now.
 
 | File | |
 | --- | --- |
