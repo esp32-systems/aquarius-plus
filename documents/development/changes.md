@@ -2,7 +2,7 @@
 
 What has changed, newest first ; `git log` has the details.
 
-## 26th December 2026 : since version 1.0
+## 26th December 2026 : version 1.1
 
 - **The board's green LED flashes while something loads.**
 - **"Run a program" in the menu** starts a `.baq`, `.aqx` or `.bas` from `/aquarius`. A cartridge is chosen separately.
