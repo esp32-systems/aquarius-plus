@@ -14,12 +14,11 @@
 #include "aquarius_module.h"
 
 #define MEN_COLUMNS     (36)
-#define MEN_ROWS        (18)
+#define MEN_ROWS        (20)
 
 //
 //      menu.c
 //
-void MENInitialise(const AQROM *roms);                                              // For its font
 void MENOpen(void);
 void MENClose(void);
 bool MENIsOpen(void);                                                               // The Aquarius+ is stopped.

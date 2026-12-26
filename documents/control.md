@@ -65,8 +65,8 @@ numbers are hex ($ or 0x may go before them, # for decimal).
 ## Examples
 
 ```
-control.py put game.aqx /games/                 copy a file to the card
-control.py type 'RUN "/games/game.aqx"\n'       run it
+control.py put game.aqx /aquarius/                 copy a file to the card
+control.py type 'RUN "/aquarius/game.aqx"\n'       run it
 control.py shot game.png                        a picture of it
 control.py load test.bin 4000 go                put a program in memory at $4000, and start it
 control.py speed 0                              Turbo

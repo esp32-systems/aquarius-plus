@@ -62,7 +62,7 @@ It takes about half a minute, or longer the first time. The port is `/dev/ttyACM
 
 ```
 DIR                             what is on the card
-CD "/games/JetPac"              go into a directory
+CD "/aquarius/JetPac"              go into a directory
 RUN "Jetpac.baq"                load and run : BASIC, .aqx programs and .rom cartridges
 SAVE "MINE.BAS"                 save the program
 LOAD "http://address/file"      from the network
@@ -95,6 +95,7 @@ Print Screen opens it, and the Aquarius+ stops while it is open. The cursor keys
 | Mouse speed | How much the mouse's movement is divided by |
 | Network | Its address, or what is wrong. Return turns it off or on |
 | Time zone | For the clock, which the board sets from the network |
+| Run a program | Choose a `.baq`, `.aqx` or `.bas` file. The Aquarius+ is turned off and on, and it is run in its own directory. It starts looking in `/aquarius`, and a letter goes to the first name that starts with it |
 | Cartridge | Choose a `.rom` or `.bin` file, or none. The Aquarius+ starts again with it |
 | Save the text screen | As `screenshot.scr`, which `LOAD SCREEN` reads |
 
@@ -136,7 +137,7 @@ The first two USB gamepads are the two hand controllers : the stick or D-pad is 
 `source/scripts/control.py` controls it from the PC : files on the card, typing, the screen, memory, pictures. `-r` is the emulator on the PC, started with `-control` ; without it, the board. [control.md](control.md) has all of it.
 
 ```
-control.py put game.aqx /games/                     copy a file to the card
-control.py type 'RUN "/games/game.aqx"\n'           run it
+control.py put game.aqx /aquarius/                     copy a file to the card
+control.py type 'RUN "/aquarius/game.aqx"\n'           run it
 control.py shot                                     save a picture of it
 ```

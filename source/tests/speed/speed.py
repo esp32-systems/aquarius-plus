@@ -14,7 +14,7 @@
 #
 #       Each is started, played for a moment, and measured at the normal speed, at 7.16MHz and at
 #       Turbo. The programs are in PROGRAMS, below ; with none given, all of them, which takes a few
-#       minutes. The storage needs /games and /demos, from the Aquarius+'s SD card. -r is the PC's
+#       minutes. The storage needs the games and demos from the Aquarius+'s SD card in /aquarius. -r is the PC's
 #       emulator.
 #
 #       "frames" is how many the machine did in a second, "drawn" how many of those were shown :
@@ -59,14 +59,14 @@ LOOP = "10 FOR I=1 TO 100:A=SIN(I)*I/7:NEXT:PRINT A;:GOTO 10\\nRUN\\n"
 PROGRAMS = {
     "basic"     : ("",0,None),
     "loop"      : (LOOP,1,None),
-    "jetpac"    : ('CD "/games/JetPac"\\nRUN "Jetpac.baq"\\n',4,PlayJetPac),
-    "aqcadia"   : ('CD "/games/AQcadia"\\nRUN "aqcadia.aqx"\\n',4,lambda: Keys("return","space","1")),
-    "tetris"    : ('RUN "/games/Tetris/tetris.aqx"\\n',3,lambda: Keys("return","space")),
-    "gauntlet"  : ('CD "/demos/Gauntlet"\\nRUN "run-me.bas"\\n',4,PlayGauntlet),
-    "rgb"       : ('CD "/demos/RGB-Kingdom"\\nRUN "run-me.bas"\\n',4,lambda: Keys("space","space")),
-    "bitmaps"   : ('CD "/demos/Bitmaps2"\\nRUN "run-me.bas"\\n',4,lambda: Keys("space","space")),
-    "sprites"   : ('RUN "/demos/PlusBasic/sprites.bas"\\n',4,None),
-    "mdraw"     : ('RUN "/demos/PlusBasic/mdraw.bas"\\n',4,None)
+    "jetpac"    : ('CD "/aquarius/JetPac"\\nRUN "Jetpac.baq"\\n',4,PlayJetPac),
+    "aqcadia"   : ('CD "/aquarius/AQcadia"\\nRUN "aqcadia.aqx"\\n',4,lambda: Keys("return","space","1")),
+    "tetris"    : ('RUN "/aquarius/Tetris/tetris.aqx"\\n',3,lambda: Keys("return","space")),
+    "gauntlet"  : ('CD "/aquarius/Gauntlet"\\nRUN "run-me.bas"\\n',4,PlayGauntlet),
+    "rgb"       : ('CD "/aquarius/RGB-Kingdom"\\nRUN "run-me.bas"\\n',4,lambda: Keys("space","space")),
+    "bitmaps"   : ('CD "/aquarius/Bitmaps2"\\nRUN "run-me.bas"\\n',4,lambda: Keys("space","space")),
+    "sprites"   : ('RUN "/aquarius/PlusBasic/sprites.bas"\\n',4,None),
+    "mdraw"     : ('RUN "/aquarius/PlusBasic/mdraw.bas"\\n',4,None)
 }
 
 SPEEDS = (("Normal",1,0),("7.16MHz",1,1),("Turbo",0,0))

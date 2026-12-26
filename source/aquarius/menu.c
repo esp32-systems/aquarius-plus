@@ -18,7 +18,7 @@
 //          Print Screen, or Escape         Close it
 //
 //      Keys come from the keyboard's handler, so the Aquarius+ sees none that are pressed while
-//      it is open, nor Print Screen at any time. It is drawn with default.chr, which has ASCII.
+//      it is open, nor Print Screen at any time. It is drawn with the debugger's font, as the other emulators' are.
 //      The commit the emulator was built from (commit.cmake) is in the frame, bottom right.
 //
 
@@ -46,9 +46,10 @@
 #define LIST_ROWS       (ROWS - FIRST_ROW - 2)                                      // Of the list of cartridges
 #define MAX_ENTRIES     (256)
 #define SCALE           (3)                                                         // Pixel size
-#define CELL            (8 * SCALE)                                                 // A character's size
-#define BOX_WIDTH       ((COLUMNS + 2) * CELL)                                      // With a character's border
-#define BOX_HEIGHT      ((ROWS + 2) * CELL)
+#define CELL_WIDTH      (6 * SCALE)                                                 // A character's size
+#define CELL_HEIGHT     (8 * SCALE)
+#define BOX_WIDTH       ((COLUMNS + 2) * CELL_WIDTH)                                      // With a character's border
+#define BOX_HEIGHT      ((ROWS + 2) * CELL_HEIGHT)
 #define BOX_X           ((DSP_WIDTH - BOX_WIDTH) / 2)
 #define BOX_Y           ((DSP_HEIGHT - BOX_HEIGHT) / 2)
 
@@ -79,13 +80,16 @@ static bool settingsChanged = false;                                            
 static NETSTATE networkState;                                                       // When it was last drawn
 static bool redraw = false;                                                         // The Aquarius+'s display does too.
 static int selected = 0;
-static const uint8_t *font = NULL;                                                  // default.chr
 static bool browsing = false;                                                       // Choosing a cartridge
 static ENTRY *entries = NULL;                                                       // What is in the directory
 static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
-static char directory[FS_MAXFILENAMESIZE+1] = "/";
+static char directory[FS_MAXFILENAMESIZE+1] = "";                                   // Where it is looking
+static bool isProgram = false;                                                      // Choosing one to run, not a cartridge
 static char message[COLUMNS+1] = "";                                                // Said until the next key
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
+static char shown[ROWS][COLUMNS];                                                   // What is on the display already
+static bool shownLit[ROWS];                                                         // and the row that is chosen
+static bool drawBox = true;                                                         // None of it is
 
 // *******************************************************************************************
 //
@@ -197,12 +201,14 @@ static void _ChangeNetwork(int direction) { NETSetOn(!NETIsOn()); }
 static void _Zone(char *buffer,int size) { snprintf(buffer,size,"%s",NETGetZoneName()); }
 static void _ChangeZone(int direction) { NETSetZone((NETGetZone() + direction + NET_ZONES) % NET_ZONES); }
 
-static void _Browse(void);
+static void _BrowseCartridges(void);
+static void _BrowsePrograms(void);
 static void _Cartridge(char *buffer,int size);
 
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
     { "Reset, clearing memory",NULL,NULL,_ColdReset },
+    { "Run a program",NULL,NULL,_BrowsePrograms },
     { NULL,NULL,NULL,NULL },
     { "Speed",_Speed,_ChangeSpeed,NULL },
     { "Video",_Timing,_ChangeTiming,NULL },
@@ -212,7 +218,7 @@ static const ITEM items[] = {
     { "Network",_Network,_ChangeNetwork,NULL },
     { "Time zone",_Zone,_ChangeZone,NULL },
     { NULL,NULL,NULL,NULL },
-    { "Cartridge",_Cartridge,NULL,_Browse },
+    { "Cartridge",_Cartridge,NULL,_BrowseCartridges },
     { "Save the text screen",NULL,NULL,_Screenshot },
     { "Close",NULL,NULL,MENClose }
 };
@@ -221,13 +227,14 @@ static const ITEM items[] = {
 
 // *******************************************************************************************
 //
-//                                   Choosing a cartridge
+//                              Choosing a cartridge or a program
 //
 // *******************************************************************************************
 
 //
-//      It lists "(none)", the directories, and the .rom and .bin files. Choosing one puts it in and
-//      turns the Aquarius+ off and on.
+//      For a cartridge it lists "(none)", the directories, and the .rom and .bin files. Choosing one puts
+//      it in and turns the Aquarius+ off and on. For a program it lists .baq, .aqx and .bas files :
+//      choosing one takes any cartridge out, turns it off and on, and types CD and RUN.
 //
 static int _Compare(const void *a,const void *b) {
     const ENTRY *ea = a,*eb = b;
@@ -235,9 +242,12 @@ static int _Compare(const void *a,const void *b) {
     return strcasecmp(ea->name,eb->name);
 }
 
-static bool _IsCartridge(const char *name) {
-    int n = strlen(name);
-    return n > 4 && (strcasecmp(name + n - 4,".rom") == 0 || strcasecmp(name + n - 4,".bin") == 0);
+static bool _IsWanted(const char *name) {
+    static const char *cartridges[] = { ".rom",".bin",NULL },*programs[] = { ".baq",".aqx",".bas",NULL };
+    const char *type = strrchr(name,'.');
+    if (type == NULL) return false;
+    for (const char **t = isProgram ? programs : cartridges;*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
+    return false;
 }
 
 static void _AddEntry(const char *name,bool isDirectory) {
@@ -247,7 +257,7 @@ static void _AddEntry(const char *name,bool isDirectory) {
 
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
-    _AddEntry("(none)",false);
+    if (!isProgram) _AddEntry("(none)",false);
     if (strcmp(directory,"/") != 0) _AddEntry("..",true);
     int first = entryCount;
     int32_t h = FSOpenDirectory(directory);
@@ -256,18 +266,34 @@ static void _ReadDirectory(void) {
     int32_t e;
     while (entryCount < MAX_ENTRIES && ((e = FSReadDirectory(h,&info)) == 0 || e == FSERR_BADNAME)) {
         if (e != 0 || info.name[0] == '.' || info.isHidden) continue;
-        if (info.isDirectory || _IsCartridge(info.name)) _AddEntry(info.name,info.isDirectory);
+        if (info.isDirectory || _IsWanted(info.name)) _AddEntry(info.name,info.isDirectory);
     }
     FSCloseDirectory(h);
     qsort(entries + first,entryCount - first,sizeof(ENTRY),_Compare);
 }
 
-static void _Browse(void) {
+static void _Browse(bool program) {
+    FSOBJECTINFO info;
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    browsing = true;
+    if (directory[0] == '\0') strcpy(directory,(FSStatus("/aquarius",&info) == 0 && info.isDirectory) ? "/aquarius" : "/");
+    browsing = true;isProgram = program;
     _ReadDirectory();
+}
+
+static void _BrowseCartridges(void) { _Browse(false); }
+static void _BrowsePrograms(void) { _Browse(true); }
+
+/**
+ * @brief      Turn it off and on, and run a program, in its own directory. (RETURN is for the first screen.)
+ */
+static void _RunProgram(const char *name) {
+    char line[FS_MAXFILENAMESIZE * 2 + 32];
+    AQLoadCartridge(NULL);
+    _ColdReset();
+    snprintf(line,sizeof(line),"\rCD \"%s\"\rRUN \"%s\"\r",directory,name);
+    if (!AQType((const uint8_t *)line,strlen(line))) LOG("No room to type it");
 }
 
 static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",AQGetCartridgeName()[0] ? AQGetCartridgeName() : "None"); }
@@ -276,6 +302,7 @@ static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",AQGetC
  * @brief      Return, on the list.
  */
 static void _ChooseEntry(void) {
+    if (entryCount == 0) return;
     ENTRY *e = &entries[entry];
     char name[FS_MAXFILENAMESIZE+1];
     const char *problem = NULL;
@@ -290,6 +317,7 @@ static void _ChooseEntry(void) {
     if (name[1] != '\0') strcat(name,"/");
     strcat(name,e->name);
     if (e->isDirectory) { strcpy(directory,name);_ReadDirectory();return; }         // Into one
+    if (isProgram) { _RunProgram(e->name);return; }
     problem = AQLoadCartridge(entry == 0 ? NULL : name);
     if (problem != NULL) { _Say("%s",problem);return; }
     _ColdReset();
@@ -309,12 +337,13 @@ static void _Print(int row,int column,const char *s) {
  * @brief      Draw a character on the frame buffer.
  */
 static void _DrawCharacter(uint8_t *fb,int column,int row,uint8_t c,uint32_t ink,uint32_t paper) {
-    uint8_t *start = fb + (BOX_Y + (row + 1) * CELL) * DSP_STRIDE + (BOX_X + (column + 1) * CELL) * DSP_BYTES_PER_PIXEL;
-    for (int line = 0;line < CELL;line++) {
-        uint8_t bits = font[c * 8 + line / SCALE];
+    uint8_t *start = fb + (BOX_Y + (row + 1) * CELL_HEIGHT) * DSP_STRIDE + (BOX_X + (column + 1) * CELL_WIDTH) * DSP_BYTES_PER_PIXEL;
+    const uint8_t *glyph = commonFont + ((c < 0x20 || c > 0x7E ? '?' : c) - 0x20) * 5;
+    for (int line = 0;line < CELL_HEIGHT;line++) {
         uint8_t *p = start + line * DSP_STRIDE;
-        for (int i = 0;i < CELL;i++) {
-            uint32_t colour = (bits & (0x80 >> (i / SCALE))) ? ink : paper;
+        for (int i = 0;i < CELL_WIDTH;i++) {
+            const bool on = i / SCALE < 5 && (glyph[i / SCALE] & (1 << (line / SCALE)));
+            const uint32_t colour = on ? ink : paper;
             *p++ = colour;*p++ = colour >> 8;*p++ = colour >> 16;
         }
     }
@@ -327,7 +356,7 @@ static void _Draw(void) {
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';
     if (browsing) {
-        _Print(0,(COLUMNS - 9) / 2,"Cartridge");
+        _Print(0,(COLUMNS - 9) / 2,isProgram ? " Program" : "Cartridge");
         _Print(1,0,directory);
         if (entry < top) top = entry;
         if (entry >= top + LIST_ROWS) top = entry - LIST_ROWS + 1;
@@ -353,16 +382,21 @@ static void _Draw(void) {
 
     uint8_t *fb = DSPGetFrameBuffer();
     if (fb == NULL) return;
-    DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,COLOUR_BORDER);
-    for (int row = 0;row < ROWS;row++) {
-        uint32_t ink = (row == 0) ? COLOUR_TITLE : COLOUR_INK,paper = COLOUR_PAPER;
-        if (row == MENGetSelected()) { paper = ink;ink = COLOUR_PAPER; }
+    if (drawBox) DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,COLOUR_BORDER);
+    for (int row = 0;row < ROWS;row++) {                                            // Only what has changed, or it flashes
+        const bool lit = row == MENGetSelected();
+        if (!drawBox && lit == shownLit[row] && memcmp(shown[row],text[row],COLUMNS) == 0) continue;
+        memcpy(shown[row],text[row],COLUMNS);shownLit[row] = lit;
+        const uint32_t colour = (row == 0) ? COLOUR_TITLE : COLOUR_INK,ink = lit ? COLOUR_PAPER : colour,paper = lit ? colour : COLOUR_PAPER;
         for (int column = 0;column < COLUMNS;column++) _DrawCharacter(fb,column,row,text[row][column],ink,paper);
+        if (!drawBox) DSPFlush(BOX_Y + (row + 1) * CELL_HEIGHT,CELL_HEIGHT);
     }
+    if (!drawBox) return;
     const char *commit = AQBuildCommit();                                              // In the frame's bottom edge, on the right
     int start = COLUMNS + 1 - (int)strlen(commit);
     for (int i = 0;commit[i] != '\0';i++) _DrawCharacter(fb,start + i,ROWS,commit[i],COLOUR_PAPER,COLOUR_BORDER);
     DSPFlush(BOX_Y,BOX_HEIGHT);
+    drawBox = false;
 }
 
 // *******************************************************************************************
@@ -370,15 +404,6 @@ static void _Draw(void) {
 //                              Opening, closing, and its keys
 //
 // *******************************************************************************************
-
-/**
- * @brief      Set it up.
- *
- * @param[in]  roms  The ROMs, for its font
- */
-void MENInitialise(const AQROM *roms) {
-    for (;roms->name != NULL;roms++) if (strcmp(roms->name,"default.chr") == 0) font = roms->data;
-}
 
 bool MENIsOpen(void) { return open; }
 
@@ -389,8 +414,8 @@ void MENOpen(void) {
     #ifdef CPU_DEBUGGER
     if (DBGIsShowing()) return;
     #endif
-    if (open || font == NULL) return;
-    open = changed = true;browsing = false;selected = 0;message[0] = '\0';
+    if (open) return;
+    open = changed = drawBox = true;browsing = false;selected = 0;message[0] = '\0';
     SNDMute(true);
 }
 
@@ -441,6 +466,11 @@ static void _BrowseKey(uint8_t code) {
         case KEY_PAGEDOWN:  entry += LIST_ROWS;break;
         case KEY_ENTER: case KEY_KPENTER: _ChooseEntry();break;
         case KEY_ESC:       browsing = false;break;
+        default:
+            if (code >= KEY_A && code <= KEY_Z) for (int i = 1;i <= entryCount;i++) { // The first name with that letter, or the next
+                const int e = (entry + i) % entryCount;
+                if ((entries[e].name[0] | 0x20) == code - KEY_A + 'a') { entry = e;break; }
+            }
     }
     if (entry >= entryCount) entry = entryCount - 1;
     if (entry < 0) entry = 0;

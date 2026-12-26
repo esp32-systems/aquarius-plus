@@ -184,7 +184,7 @@ int MAINPROGRAM(void) {
     STGInitialise();
     if (!_LoadROMs()) return 1;
     static const CTLMENU menu = { MEN_ROWS,MEN_COLUMNS,MENIsOpen,MENGetSelected,MENGetText };
-    CTLSetMenu(&menu);INPInitialise();MENInitialise(aquariusROMs);
+    CTLSetMenu(&menu);INPInitialise();
     SETLoad();
     NETInitialise();
     _Options();
