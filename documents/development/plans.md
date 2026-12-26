@@ -370,7 +370,7 @@ Measured before starting, flat out on the board : BASIC's first screen 21MHz, AQ
 
 ### Later, if wanted
 
-- [ ] The cassette.
+- [x] The cassette.
 - [ ] The real speed of the ESP32's link, if any program turns out to need it.
 
 ## Risks

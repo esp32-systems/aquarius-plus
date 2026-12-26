@@ -12,9 +12,8 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 **Only when the owner says that it can be used.**
 
 - The list of ROMs, when one is missing from the SD card.
-- The Z80's speed : where the time goes, then the frame loop around it, and the figures before and after in `limits.md`.
-- `CONFIG_SPIRAM_XIP_FROM_PSRAM`, which the C128 uses, isn't turned on here. Try it, and keep it only if it measures faster.
 
 ## Later, if wanted
 
-- The cassette, and the speed of the ESP32's link.
+- The speed of the ESP32's link.
+- Tapes as sounds (`.wav`) : only `.caq` files are read.

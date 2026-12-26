@@ -104,6 +104,16 @@ const char *AQLoadCartridge(const char *name);                                  
 const char *AQGetCartridgeName(void);                                               // "" for none
 
 //
+//      The cassette (aquarius_tape.c)
+//
+const char *AQLoadTape(const char *name);                                           // NULL, or why not. NULL takes it out
+const char *AQGetTapeName(void);                                                    // "" for none
+void AQRewindTape(void);
+int AQGetTapePercent(void);                                                         // How far along it is
+void AQSetTapeFast(bool fast);                                                      // Run flat out while it is read
+bool AQGetTapeFast(void);
+
+//
 //      What the application needs. It is given each key first : true if it has used it, and the
 //      Aquarius+ shouldn't have it.
 //

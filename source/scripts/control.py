@@ -461,6 +461,7 @@ def Main():
   run <frames>                  run that many frames (59.94 a second), then pause
   speed [n]                     show or set the speed : 1-16 times, 0 flat out
   status                        paused or not, and the frame count
+  tape [file | -]               what tape is in, or put in a .caq (- takes it out)
   cartridge [file]              put in a cartridge from the storage, or take it out, and start again
   network                       its state, and its address
 
@@ -570,6 +571,10 @@ def Run(link,words,args):
         Need(words,0,1,"speed [n]")
         n = int(link.Command("SPEED",*["{0:X}".format(int(w)) for w in words]),16)
         print("Flat out" if n == 0 else "{0} times real speed".format(n))
+    elif command == "tape":
+        Need(words,0,1,"tape [file | -]")
+        at,_,name = link.Command("TAPE",*[w if w == "-" else Hex(w.encode("latin-1")) for w in words]).partition(" ")
+        print("{0}, at {1}%".format(name,int(at,16)) if name else "None")
     elif command == "cartridge":
         Need(words,0,1,"cartridge [file]")
         link.Command("CARTRIDGE",*[Hex(w.encode("latin-1")) for w in words])

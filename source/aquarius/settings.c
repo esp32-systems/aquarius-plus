@@ -40,6 +40,8 @@ static int _GetSkip(void) { return AQGetSkipStart(); }
 static void _SetSkip(int n) { AQSetSkipStart(n != 0); }
 static int _GetController(void) { return AQGetKeyboardController(); }
 static void _SetController(int n) { AQSetKeyboardController(n != 0); }
+static int _GetTape(void) { return AQGetTapeFast(); }
+static void _SetTape(int n) { AQSetTapeFast(n != 0); }
 static int _GetNetwork(void) { return NETIsOn(); }
 static void _SetNetwork(int n) { NETSetOn(n != 0); }
 
@@ -54,6 +56,7 @@ static const struct {
     { "skip",0,1,_GetSkip,_SetSkip },                                               // Skip the first screen
     { "handkeys",0,1,_GetController,_SetController },                               // Keys are a hand controller
     { "mouse",1,AQ_MOUSE_SPEEDS,AQGetMouseDivisor,AQSetMouseDivisor },              // Its movement is divided by this
+    { "tapefast",0,1,_GetTape,_SetTape },                                          // Flat out while a tape is read
     { "network",0,1,_GetNetwork,_SetNetwork },                                     // On
     { "zone",0,NET_ZONES - 1,NETGetZone,NETSetZone }                               // Its number, in clock.c
 };

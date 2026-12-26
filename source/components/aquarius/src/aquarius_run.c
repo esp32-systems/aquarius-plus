@@ -76,20 +76,25 @@ const AQSTATISTICS *AQGetStatistics(void) { return &statistics; }
  */
 bool KEEPINRAM(AQUpdate)(void) {
     static uint64_t lastDrawn = 0;
+    static bool wasFast = false;
     AQKeyboardUpdate();
     AQInputUpdate();
     if (paused && framesLeft == 0) return false;
+    const bool isFast = speed == 1 && AQTapeIsFast();                               // Flat out while a tape loads
+    if (wasFast && !isFast) _StartAgain();
+    wasFast = isFast;
+    const int runSpeed = isFast ? 0 : speed;
     const uint64_t frameTime = AQ_FRAME_NUMERATOR / AQ_FRAME_DIVISOR;
     uint64_t now = COMClockMicroseconds();
     bool draw = true;
-    if (speed != 0) {
-        uint64_t due = startTime + framesSince * AQ_FRAME_NUMERATOR / (AQ_FRAME_DIVISOR * speed);
+    if (runSpeed != 0) {
+        uint64_t due = startTime + framesSince * AQ_FRAME_NUMERATOR / (AQ_FRAME_DIVISOR * runSpeed);
         if (now < due) return false;
         if (now - due > frameTime * 10) { _StartAgain();due = now; }                // Far too late : start again from here.
         draw = now - due < frameTime;                                               // A frame late : don't draw this one, but
         if (now - lastDrawn >= 100000) draw = true;                                 // always show 10 a second.
     }
-    if (speed != 1) draw = now - lastDrawn >= SEEN_US;
+    if (runSpeed != 1) draw = now - lastDrawn >= SEEN_US;
     if (drawNext) { drawNext = false;draw = true; }
     #ifdef CPU_DEBUGGER
     static bool wasShowing = false;                                                 // The debugger's screen is on the display :
@@ -99,7 +104,7 @@ bool KEEPINRAM(AQUpdate)(void) {
     wasShowing = showing;
     #endif
     if (draw) {                                                                     // At other speeds count from when it was due,
-        bool onTime = (speed != 1 && now - lastDrawn < SEEN_US * 2);                // or long frames are shown too seldom.
+        bool onTime = (runSpeed != 1 && now - lastDrawn < SEEN_US * 2);                // or long frames are shown too seldom.
         lastDrawn = onTime ? lastDrawn + SEEN_US : now;
         statistics.drawn++;
     }
@@ -108,7 +113,7 @@ bool KEEPINRAM(AQUpdate)(void) {
     statistics.frames++;
     int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;
-    if (speed == 1) AQAdjustUnlimited(taken,FRAME_USE_US);
+    if (runSpeed == 1) AQAdjustUnlimited(taken,FRAME_USE_US);
     if (framesLeft != 0) framesLeft--;
     return true;
 }

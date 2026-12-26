@@ -96,6 +96,9 @@ Print Screen opens it, and the Aquarius+ stops while it is open. The cursor keys
 | Network | Its address, or what is wrong. Return turns it off or on |
 | Time zone | For the clock, which the board sets from the network |
 | Run a program | Choose a `.baq`, `.aqx` or `.bas` file. The Aquarius+ is turned off and on, and it is run in its own directory. It starts looking in `/aquarius`, and a letter goes to the first name that starts with it |
+| Tape | Choose a `.caq` file, or none. Then `CLOAD`, and RETURN when it says to press PLAY. `CSAVE "NAME"` adds to the tape, or makes `NAME.caq` if there is none in |
+| Rewind it | How far along the tape is. RETURN goes back to its start |
+| Tapes load | Fast (flat out while a tape is read), or at the real speed |
 | Cartridge | Choose a `.rom` or `.bin` file, or none. The Aquarius+ starts again with it |
 | Save the text screen | As `screenshot.scr`, which `LOAD SCREEN` reads |
 

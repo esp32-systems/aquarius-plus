@@ -228,8 +228,8 @@ static uint8_t _In(uint16_t address) {
             return AQKeyBufferRead();
         case 0xFB:                                                                  // SYSCTRL
             return systemControl | (warmStart ? CTL_WARM : 0);
-        case 0xFC:                                                                  // The cassette : nothing on it
-            return 0x01;
+        case 0xFC:                                                                  // The cassette
+            return AQTapeRead();
         case 0xFD:                                                                  // In the picture
             return AQVInPicture() ? 1 : 0;
         case 0xFE:                                                                  // The printer : ready
@@ -298,7 +298,7 @@ static void _Out(uint16_t address,uint8_t data) {
             }
             break;
         case 0xFC:
-            cassetteOut = data & 1;AQSoundBeeper(cassetteOut);break;
+            cassetteOut = data & 1;AQSoundBeeper(cassetteOut);AQTapeWrite(cassetteOut);break;
         case 0xFD:                                                                  // (The CP/M bit does nothing, as in
             cpmBit = data & 1;break;                                                // the FPGA.)
         case 0xFE:
@@ -311,6 +311,7 @@ static void _Out(uint16_t address,uint8_t data) {
  */
 uint8_t AQPeekPort(int port) {
     port &= 0xFF;
+    if (port == 0xFC) return 0x01;                                                  // (Reading it moves the tape.)
     if (port == 0xFA) return AQKeyBufferPeek();
     if (port == 0xF5 && !(systemControl & CTL_NOPORTS)) return ESPPeekData();
     return _In(port);
@@ -571,5 +572,6 @@ void KEEPINRAM(AQRunFrame)(bool draw) {
         if (skipping != 0) _SkipStart();
     }
     if (skipping > 1) skipping--;
+    AQTapeUpdate();
     frameCount++;
 }

@@ -18,6 +18,7 @@ In `source/tests`. Those in Python use the board, or with `-r` the PC's emulator
 | Test | Of |
 | --- | --- |
 | `make -C source/tests/machine` | The Z80, memory, ports and interrupts, on the PC |
+| `source/tests/tape/tape.py` | `CSAVE` and `CLOAD`, on the PC. Give it the ROMs' directory |
 | `make -C source/tests/sound` | The AY, against a simple model. `sound/play.py` checks what is really played |
 | `video/video.py` | The picture, against a separate model |
 | `video/speed.py [seconds]` | How long the worst pictures take to draw, on the board |

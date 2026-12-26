@@ -77,6 +77,7 @@ static void _Options(void) {
         if (strcmp(option,"-wav") == 0) wavFile = fopen(value,"wb");
         if (strcmp(option,"-type") == 0) _Type(value);
         if (strcmp(option,"-run") == 0 || strcmp(option,"-load") == 0) { _Type("\\nRUN \"");_Type(value);_Type("\"\\n"); }
+        if (strcmp(option,"-tape") == 0) { const char *why = AQLoadTape(value);if (why != NULL) LOG("%s : %s",value,why); }
         if (strcmp(option,"-test") == 0) testFile = value;
         if (strcmp(option,"-dump") == 0) dumpFile = value;
     }

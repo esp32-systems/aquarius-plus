@@ -84,7 +84,8 @@ static bool browsing = false;                                                   
 static ENTRY *entries = NULL;                                                       // What is in the directory
 static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
 static char directory[FS_MAXFILENAMESIZE+1] = "";                                   // Where it is looking
-static bool isProgram = false;                                                      // Choosing one to run, not a cartridge
+enum { CARTRIDGE,PROGRAM,TAPE };
+static int choosing = CARTRIDGE;                                                    // Which the list is for
 static char message[COLUMNS+1] = "";                                                // Said until the next key
 static char text[ROWS][COLUMNS+1];                                                  // What is shown
 static char shown[ROWS][COLUMNS];                                                   // What is on the display already
@@ -203,7 +204,13 @@ static void _ChangeZone(int direction) { NETSetZone((NETGetZone() + direction + 
 
 static void _BrowseCartridges(void);
 static void _BrowsePrograms(void);
+static void _BrowseTapes(void);
 static void _Cartridge(char *buffer,int size);
+
+static void _Tape(char *buffer,int size) { snprintf(buffer,size,"%s",AQGetTapeName()[0] ? AQGetTapeName() : "None"); }
+static void _TapeAt(char *buffer,int size) { snprintf(buffer,size,"%d%%",AQGetTapePercent()); }
+static void _TapeSpeed(char *buffer,int size) { snprintf(buffer,size,"%s",AQGetTapeFast() ? "Fast" : "Real speed"); }
+static void _ChangeTapeSpeed(int direction) { AQSetTapeFast(!AQGetTapeFast()); }
 
 static const ITEM items[] = {
     { "Reset",NULL,NULL,_WarmReset },
@@ -219,6 +226,9 @@ static const ITEM items[] = {
     { "Time zone",_Zone,_ChangeZone,NULL },
     { NULL,NULL,NULL,NULL },
     { "Cartridge",_Cartridge,NULL,_BrowseCartridges },
+    { "Tape",_Tape,NULL,_BrowseTapes },
+    { "Rewind it",_TapeAt,NULL,AQRewindTape },
+    { "Tapes load",_TapeSpeed,_ChangeTapeSpeed,NULL },
     { "Save the text screen",NULL,NULL,_Screenshot },
     { "Close",NULL,NULL,MENClose }
 };
@@ -227,13 +237,13 @@ static const ITEM items[] = {
 
 // *******************************************************************************************
 //
-//                              Choosing a cartridge or a program
+//                          Choosing a cartridge, a tape or a program
 //
 // *******************************************************************************************
 
 //
 //      For a cartridge it lists "(none)", the directories, and the .rom and .bin files. Choosing one puts
-//      it in and turns the Aquarius+ off and on. For a program it lists .baq, .aqx and .bas files :
+//      it in and turns the Aquarius+ off and on. For a tape it is "(none)" and .caq files. For a program it lists .baq, .aqx and .bas files :
 //      choosing one takes any cartridge out, turns it off and on, and types CD and RUN.
 //
 static int _Compare(const void *a,const void *b) {
@@ -243,10 +253,10 @@ static int _Compare(const void *a,const void *b) {
 }
 
 static bool _IsWanted(const char *name) {
-    static const char *cartridges[] = { ".rom",".bin",NULL },*programs[] = { ".baq",".aqx",".bas",NULL };
+    static const char *kinds[][4] = { { ".rom",".bin",NULL },{ ".baq",".aqx",".bas",NULL },{ ".caq",NULL } };
     const char *type = strrchr(name,'.');
     if (type == NULL) return false;
-    for (const char **t = isProgram ? programs : cartridges;*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
+    for (const char **t = kinds[choosing];*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
     return false;
 }
 
@@ -257,7 +267,7 @@ static void _AddEntry(const char *name,bool isDirectory) {
 
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
-    if (!isProgram) _AddEntry("(none)",false);
+    if (choosing != PROGRAM) _AddEntry("(none)",false);
     if (strcmp(directory,"/") != 0) _AddEntry("..",true);
     int first = entryCount;
     int32_t h = FSOpenDirectory(directory);
@@ -272,18 +282,19 @@ static void _ReadDirectory(void) {
     qsort(entries + first,entryCount - first,sizeof(ENTRY),_Compare);
 }
 
-static void _Browse(bool program) {
+static void _Browse(int kind) {
     FSOBJECTINFO info;
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
     if (directory[0] == '\0') strcpy(directory,(FSStatus("/aquarius",&info) == 0 && info.isDirectory) ? "/aquarius" : "/");
-    browsing = true;isProgram = program;
+    browsing = true;choosing = kind;
     _ReadDirectory();
 }
 
-static void _BrowseCartridges(void) { _Browse(false); }
-static void _BrowsePrograms(void) { _Browse(true); }
+static void _BrowseCartridges(void) { _Browse(CARTRIDGE); }
+static void _BrowsePrograms(void) { _Browse(PROGRAM); }
+static void _BrowseTapes(void) { _Browse(TAPE); }
 
 /**
  * @brief      Turn it off and on, and run a program, in its own directory. (RETURN is for the first screen.)
@@ -317,7 +328,12 @@ static void _ChooseEntry(void) {
     if (name[1] != '\0') strcat(name,"/");
     strcat(name,e->name);
     if (e->isDirectory) { strcpy(directory,name);_ReadDirectory();return; }         // Into one
-    if (isProgram) { _RunProgram(e->name);return; }
+    if (choosing == PROGRAM) { _RunProgram(e->name);return; }
+    if (choosing == TAPE) {                                                         // Put it in, and go on. CLOAD loads it.
+        problem = AQLoadTape(entry == 0 ? NULL : name);
+        if (problem != NULL) _Say("%s",problem); else browsing = false;
+        return;
+    }
     problem = AQLoadCartridge(entry == 0 ? NULL : name);
     if (problem != NULL) { _Say("%s",problem);return; }
     _ColdReset();
@@ -356,7 +372,7 @@ static void _Draw(void) {
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';
     if (browsing) {
-        _Print(0,(COLUMNS - 9) / 2,isProgram ? " Program" : "Cartridge");
+        _Print(0,(COLUMNS - 9) / 2,choosing == PROGRAM ? " Program" : choosing == TAPE ? "  Tape" : "Cartridge");
         _Print(1,0,directory);
         if (entry < top) top = entry;
         if (entry >= top + LIST_ROWS) top = entry - LIST_ROWS + 1;

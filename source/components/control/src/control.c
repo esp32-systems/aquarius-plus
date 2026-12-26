@@ -406,6 +406,20 @@ static void _Cartridge(void) {
     _Reply("OK");
 }
 
+//
+//      TAPE ["-" or a name] : replies with how far it is, and its name.
+//
+static void _Tape(void) {
+    char name[FS_MAXFILENAMESIZE+1];
+    if (argumentCount > 1 && strcmp(arguments[1],"-") == 0) AQLoadTape(NULL);
+    else if (argumentCount > 1) {
+        if (!_Name(1,name)) { _Error("arguments",0);return; }
+        const char *problem = AQLoadTape(name);
+        if (problem != NULL) { _Error(problem,0);return; }
+    }
+    _Reply("OK");_AddText(" %X ",AQGetTapePercent());strcat(reply,AQGetTapeName());
+}
+
 static void _Network(void) {
     uint32_t in;
     if (_Number(1,&in)) NETPretendCable(in != 0);
@@ -584,6 +598,7 @@ static void _Execute(void) {
     else if (strcmp(word,"REPORT") == 0) _Report();
     else if (strcmp(word,"KEYSJOY") == 0) _KeyboardController();
     else if (strcmp(word,"CARTRIDGE") == 0) _Cartridge();
+    else if (strcmp(word,"TAPE") == 0) _Tape();
     else if (strcmp(word,"NETWORK") == 0) _Network();
     else if (strcmp(word,"MENU") == 0) _Menu();
     else if (strcmp(word,"KEYS") == 0) _Keys();

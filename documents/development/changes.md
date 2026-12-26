@@ -2,6 +2,11 @@
 
 What has changed, newest first ; `git log` has the details.
 
+## 26th December 2026 : version 1.2
+
+- **The cassette works** : `CLOAD` and `CSAVE`, with `.caq` files. Choose one in the menu, or with `-tape`. They load flat out, unless the menu says not to.
+- What it does on the board was measured again : its Z80 is 2 to 4 times as quick as it was when it was first released.
+
 ## 26th December 2026 : version 1.1
 
 - **The board's green LED flashes while something loads.**

@@ -39,6 +39,11 @@ void AQSoundBeeper(bool on);                                                    
 void AQSoundAdvance(int cycles);                                                    // The time, in T-states at 3.58MHz
 bool AQSoundIsBusy(void);
 
+int AQTapeRead(void);                                                               // $FC
+void AQTapeWrite(bool level);
+void AQTapeUpdate(void);
+bool AQTapeIsFast(void);                                                            // It is being read, flat out
+
 void AQCountCycles(int cycles);
 void AQKeyboardInitialise(void);
 void AQKeyboardUpdate(void);

@@ -14,7 +14,7 @@
 #include "aquarius_module.h"
 
 #define MEN_COLUMNS     (36)
-#define MEN_ROWS        (20)
+#define MEN_ROWS        (22)
 
 //
 //      menu.c
