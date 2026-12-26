@@ -4,6 +4,7 @@ What has changed, newest first ; `git log` has the details.
 
 ## 26th December 2026 : since version 1.0
 
+- **The board's green LED flashes while something loads.**
 - **"Run a program" in the menu** starts a `.baq`, `.aqx` or `.bas` from `/aquarius`. A cartridge is chosen separately.
 - **The menu has the debugger's letters**, which are easier to read.
 - **The menu doesn't flash** as the selection moves : only the rows that changed are drawn.
