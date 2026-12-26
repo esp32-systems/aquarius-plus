@@ -2,6 +2,13 @@
 
 What has changed, newest first ; `git log` has the details.
 
+## 26th December 2026 : since version 1.0
+
+- **"Run a program" in the menu** starts a `.baq`, `.aqx` or `.bas` from `/aquarius`. A cartridge is chosen separately.
+- **The menu has the debugger's letters**, which are easier to read.
+- **The menu doesn't flash** as the selection moves : only the rows that changed are drawn.
+- **In a list of files, a letter goes to the first name that starts with it**, and again to the next.
+
 ## 25th December 2026
 
 ### GitHub builds it, and it is as the reference says
