@@ -15,10 +15,6 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 - The Z80's speed : where the time goes, then the frame loop around it, and the figures before and after in `limits.md`.
 - `CONFIG_SPIRAM_XIP_FROM_PSRAM`, which the C128 uses, isn't turned on here. Try it, and keep it only if it measures faster.
 
-## For the owner
-
-- Listen to the sound.
-
 ## Later, if wanted
 
 - The cassette, and the speed of the ESP32's link.
