@@ -28,7 +28,7 @@ code = open(os.path.join(here,"build/cpu.bin"),"rb").read()
 link = control.Link(control.RUNTIME_PORT if "-r" in sys.argv else control.DEFAULT_PORT,False)
 try:
     link.Command("RESET","1","1");link.Command("RESUME");control.WaitScreen(link,"Ok",15)
-    link.Command("PAUSE");control.WriteMemory(link,None,0x4000,code)
+    link.Command("PAUSE");control.WriteMemory(link,0x4000,code)
     link.Command("SPEED","0","0")
     total = 0
     for n,name in enumerate(LOOPS):

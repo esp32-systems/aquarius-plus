@@ -37,7 +37,7 @@ def Scene(name,mode,sprites,busy,seconds,page = 0x14):
             m.sprites[i] = (random.randrange(312),y,256 + random.randrange(256),0xF8)
     video.Send(m)
     Out(0xF3,page)
-    video.control.WriteMemory(video.link,None,0x200,BUSY)
+    video.control.WriteMemory(video.link,0x200,BUSY)
     video.link.Command("SETREG","PC","200" if busy else "100")
     print("\n" + name)
     control.Measure(video.link,seconds,1,False)

@@ -51,7 +51,7 @@ if mono:
     link = c.Link(c.DEFAULT_PORT,False)
     link.Command("PAUSE");link.Command("RESET","1")
     link.Command("OUT","FB","0");link.Command("OUT","F0","20")                  # The Z80 loops, out of the way : it must be
-    c.WriteMemory(link,None,0x100,b"\xF3\x18\xFE")                              # running, as a pause is silent.
+    c.WriteMemory(link,0x100,b"\xF3\x18\xFE")                              # running, as a pause is silent.
     link.Command("SETREG","PC","100");link.Command("RESUME")
 for chip,(data,number) in enumerate(((0xF6,0xF7),(0xF8,0xF9))):
     for channel,(l,r) in enumerate(((2,1),(2,2),(1,2))):

@@ -83,12 +83,12 @@ def Resets():
     link.Command("KEYS","0");link.Command("RESUME")
     Open("Skip");Press("return","esc")                                          # (So that it waits at the first screen)
     for item,cold in (("Reset",False),("Reset, clearing",True)):
-        control.WriteMemory(link,45,0x1234,bytes([0x5A]))
+        control.WriteMemory(link,0x1234,bytes([0x5A]),"PAGEWRITE 2D")
         Open(item)
         Press("return")
         Check(item + " closes it",Menu(),None)
         control.WaitScreen(link,"RETURN key",15)                                # (And RETURN hasn't gone past it.)
-        Check(item + ", memory",control.ReadMemory(link,45,0x1234,1)[0],0 if cold else 0x5A)
+        Check(item + ", memory",control.ReadMemory(link,0x1234,1,"PAGEREAD 2D")[0],0 if cold else 0x5A)
         Check(item + ", warm bit",int(link.Command("IN","FB"),16) >> 7,0 if cold else 1)
     Open("Skip");Press("return","esc")
 
@@ -137,7 +137,7 @@ def Inputs():
 def Skips():
     where = 0x23D2
     control.WaitScreen(link,"BASIC",15)                                         # (Either screen has that.)
-    code = control.ReadMemory(link,60,where,6)
+    code = control.ReadMemory(link,where,6,"PAGEREAD 3C")
     Check("the code it changes",code.hex(),"cafd00c38900")
     def Start(item):                                                            # Which screen is it, and is the ROM as it was ?
         link.Command("POKE","3000","20" * 1000)                                 # A warm reset leaves what was there.
@@ -153,7 +153,7 @@ def Skips():
                 break
             time.sleep(0.05)
         time.sleep(0.2)
-        return seen,control.ReadMemory(link,60,where,6).hex()
+        return seen,control.ReadMemory(link,where,6,"PAGEREAD 3C").hex()
     for on,key,wanted in ((True,None,"BASIC"),(False,"return","first"),(True,"right","BASIC")):
         Open("Skip")
         if key:
@@ -304,7 +304,7 @@ def Cartridges():                                                               
             return shown
         def Pages():
             link.Command("PAUSE")
-            return b"".join(control.ReadMemory(link,16 + p,a,4096) for p in range(4) for a in range(0,16384,4096))
+            return b"".join(control.ReadMemory(link,a,4096,"PAGEREAD {0:X}".format(16 + p)) for p in range(4) for a in range(0,16384,4096))
         for name in ("a8k.rom","b16k.ROM","c64k.bin"):
             shown = Choose(name)
             Check("the list",shown,["(none)","../","a8k.rom","b16k.ROM","c64k.bin","d65k.rom"])

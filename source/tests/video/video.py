@@ -146,24 +146,24 @@ def Start():                                                                    
     link.Command("RESET","1")
     link.Command("OUT","FB","0")
     Out(0xF0,0x20 | 0x40)                                                       # RAM, with the text over it
-    control.WriteMemory(link,None,0x100,b"\xF3\x18\xFE")                        # DI, and JR to itself
+    control.WriteMemory(link,0x100,b"\xF3\x18\xFE")                        # DI, and JR to itself
     link.Command("SETREG","PC","100")
 
 def Send(m):                                                                    # Give the emulator what the model has.
-    control.WriteMemory(link,0x15,0,bytes(m.font))
+    control.WriteMemory(link,0,bytes(m.font),"PAGEWRITE 15")
     if m.control & COLUMNS80:                                                   # Characters, then colours
         for half in (0,1):
             Out(0xE0,COLUMNS80 | (PAGE2 if half else 0))
-            control.WriteMemory(link,None,0x3000,bytes(m.text[half * 2048:half * 2048 + 2048]))
+            control.WriteMemory(link,0x3000,bytes(m.text[half * 2048:half * 2048 + 2048]))
     else:                                                                       # Each page
         for half in (0,1):
             Out(0xE0,PAGE2 if half else 0)
-            control.WriteMemory(link,None,0x3000,bytes(m.text[half * 2048:half * 2048 + 2048]))
+            control.WriteMemory(link,0x3000,bytes(m.text[half * 2048:half * 2048 + 2048]))
     for i,c in enumerate(m.palette):
         Out(0xEA,i * 2);Out(0xEB,c & 255)
         Out(0xEA,i * 2 + 1);Out(0xEB,c >> 8)
     if m.control & 0x1E:                                                        # Graphics : the video RAM, and all else
-        control.WriteMemory(link,0x14,0,bytes(m.ram))
+        control.WriteMemory(link,0,bytes(m.ram),"PAGEWRITE 14")
         Out(0xE1,m.scroll[0] & 255);Out(0xE2,m.scroll[0] >> 8);Out(0xE3,m.scroll[1])
         for i,(x,y,pattern,attributes) in enumerate(m.sprites if m.control & SPRITES else []):
             for port,value in enumerate((i,x & 255,x >> 8,y,pattern & 255,attributes | pattern >> 8)):
@@ -285,7 +285,7 @@ def Changes():
             for row in range(8):                                                # LD ($C000+row),A
                 code += bytes((0x32,row,0xC0))
         code += b"\x18" + bytes((256 - len(code) - 2,))
-        control.WriteMemory(link,None,0x200,code)
+        control.WriteMemory(link,0x200,code)
         link.Command("SETREG","PC","200")
         link.Command("RUN","4");control.WaitFrames(link,10)
         picture = control.Picture(link)
