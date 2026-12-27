@@ -361,8 +361,10 @@ static void _DebugReset(void) { AQRestart(false); }
 //      that have happened, and those wanted).
 //
 static void _DebugInfo(int line,char *buffer) {
-    if (line == 0) sprintf(buffer,"BK%02X %02X %02X %02X S%X",banks[0],banks[1],banks[2],banks[3],systemControl);
-    if (line == 1) sprintf(buffer,"LN%03d V%02X I%X/%X",AQVGetLine(),AQVGetControl(),AQVReadPort(15),AQVReadPort(14));
+    if (line == 0) sprintf(buffer,"BNK\t%02X %02X %02X %02X",banks[0],banks[1],banks[2],banks[3]);
+    if (line == 1) sprintf(buffer,"LN\t%d\tIQ\t%X/%X",AQVGetLine(),AQVReadPort(15),AQVReadPort(14));
+    if (line == 2) sprintf(buffer,"VC\t%02X",AQVGetControl());                               // The video's control, and the system's
+    if (line == 3) sprintf(buffer,"SC\t%X",systemControl);
 }
 #endif
 
@@ -549,6 +551,9 @@ static void KEEPINRAM(_RunZ80)(int cycles) {
  * @param[in]  draw  false not to draw it
  */
 void KEEPINRAM(AQRunFrame)(bool draw) {
+    #ifdef CPU_DEBUGGER
+    DBGNewFrame();
+    #endif
     for (int line = 0;line < AQV_LINES;line++) {
         AQVStartLine(line);
         Z80SetIRQ(AQVIRQ() && !resetWanted);
