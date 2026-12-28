@@ -84,7 +84,7 @@ static bool _Add(int n,const FSOBJECTINFO *info,const char *name) {
  */
 static int _AddStorage(int n,char *path,int flags,const char *wild) {
     FSOBJECTINFO info;
-    char full[ESP_PATH_SIZE + FS_MAXFILENAMESIZE + 2],shortName[FS_SHORTNAMESIZE + 1];
+    char full[ESP_FULL_SIZE + FS_MAXFILENAMESIZE + 2],shortName[FS_SHORTNAMESIZE + 1];
     int32_t handle = FSOpenDirectory(path),error;
     if (handle < 0) return ESPMapError(handle);
     while ((error = FSReadDirectory(handle,&info)) == 0 || error == FSERR_BADNAME) {
@@ -142,7 +142,8 @@ int ESPOpenDirectory(const char *name,int flags,int skip) {
         last[last == path ? 1 : 0] = '\0';                                          // (The top is still /.)
     }
     directories[n].open = true;
-    int error = (place == PLACE_STORAGE) ? _AddStorage(n,path,flags,wild) : _AddBuiltIn(n,path,flags,wild);
+    char real[ESP_FULL_SIZE];
+    int error = (place == PLACE_STORAGE) ? _AddStorage(n,ESPOnStorage(path,real),flags,wild) : _AddBuiltIn(n,path,flags,wild);
     if (error == 0 && (flags & DIR_PARENT) && path[1] != '\0' && (wild == NULL || (flags & DIR_ALWAYS) || _Matches("..",wild))) {
         FSOBJECTINFO up = { .isDirectory = true };
         if (!_Add(n,&up,"..")) error = ESPERR_OTHER;

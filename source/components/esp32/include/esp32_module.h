@@ -17,6 +17,12 @@
 #include "common_module.h"
 #include "aquarius_module.h"
 
+#ifdef RUNTIME
+#define ESP_HOME            ""                                                      // The Aquarius's card is the PC's storage directory,
+#else
+#define ESP_HOME            "/aquarius-plus"                                        // or this directory of the board's SD card.
+#endif
+
 bool ESPInitialise(const AQROM *roms);                                                           // false : there is no memory
 void ESPReset(void);                                                                // As its RESET command
 void ESPWriteControl(uint8_t data);                                                 // Port $F4

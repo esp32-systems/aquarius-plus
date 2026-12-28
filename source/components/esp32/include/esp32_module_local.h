@@ -46,6 +46,9 @@ extern const AQROM *espFiles;                                                   
 
 int ESPMapError(int32_t error);
 bool ESPResolve(const char *name,ESPPLACE *place,char *path);
+
+#define ESP_FULL_SIZE       (ESP_PATH_SIZE + 16)
+char *ESPOnStorage(const char *path,char *full);
 //
 //      Opening, reading and writing on the network return ESP_LATER. Then ESPLateResult() gives the
 //      result, once it is known.

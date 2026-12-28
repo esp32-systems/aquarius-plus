@@ -31,6 +31,7 @@
 #include "aquarius_module.h"
 #include "aqvideo_module.h"
 #include "display_module.h"
+#include "esp32_module.h"
 #include "network_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
@@ -301,9 +302,12 @@ static void _BrowseTapes(void) { _Browse(TAPE); }
  */
 static void _RunProgram(const char *name) {
     char line[FS_MAXFILENAMESIZE * 2 + 32];
+    const int home = strlen(ESP_HOME);                                              // What the Aquarius sees as its card
+    const char *where = directory + home;
+    if (strncasecmp(directory,ESP_HOME,home) != 0 || (*where != '/' && *where != '\0')) { _Say("It has to be in " ESP_HOME);return; }
     AQLoadCartridge(NULL);
     _ColdReset();
-    snprintf(line,sizeof(line),"\rCD \"%s\"\rRUN \"%s\"\r",directory,name);
+    snprintf(line,sizeof(line),"\rCD \"%s\"\rRUN \"%s\"\r",(*where != '\0') ? where : "/",name);
     if (!AQType((const uint8_t *)line,strlen(line))) LOG("No room to type it");
 }
 

@@ -14,6 +14,7 @@
 //      given whole names here.
 //
 
+#include <stdio.h>
 #include <string.h>
 #include <strings.h>
 #include "esp32_module_local.h"
@@ -24,6 +25,20 @@
 
 static char currentPath[ESP_PATH_SIZE] = "/";                                       // As ESPResolve() makes them
 static ESPPLACE currentPlace = PLACE_STORAGE;
+
+/**
+ * @brief      Where one of the Aquarius's files is on the storage. The board's SD card has other computers' files on
+ *             it too, so the Aquarius sees only its own directory, as if that were all of its card.
+ *
+ * @param[in]  path  From ESPResolve(), in PLACE_STORAGE
+ * @param      full  ESP_FULL_SIZE characters
+ *
+ * @return     full
+ */
+char *ESPOnStorage(const char *path,char *full) {
+    snprintf(full,ESP_FULL_SIZE,"%s%s",ESP_HOME,(ESP_HOME[0] != '\0' && strcmp(path,"/") == 0) ? "" : path);
+    return full;
+}
 
 static struct {                                                                     // The open files
     bool open;
@@ -198,7 +213,8 @@ int ESPOpen(int flags,const char *name) {
         if (flags & OPEN_APPEND) mode |= FSMODE_APPEND;                             // creating empties it too, so truncate
         else if (flags & OPEN_CREATE) mode |= (flags & OPEN_NEW) ? FSMODE_NEW : FSMODE_CREATE; // does nothing.
     }
-    int32_t handle = FSOpenMode(path,mode);
+    char full[ESP_FULL_SIZE];
+    int32_t handle = FSOpenMode(ESPOnStorage(path,full),mode);
     if (handle < 0) return ESPMapError(handle);
     files[n].open = true;files[n].handle = handle;
     files[n].reads = (access != 1);files[n].writes = (access != 0);
@@ -339,26 +355,27 @@ static int _StorageName(const char *name,char *path) {
  * @brief      DELETE : a file, or an empty directory.
  */
 int ESPDelete(const char *name) {
-    char path[ESP_PATH_SIZE];
+    char path[ESP_PATH_SIZE],full[ESP_FULL_SIZE];
     int error = _StorageName(name,path);
-    return (error != 0) ? error : ESPMapError(FSRemove(path));
+    return (error != 0) ? error : ESPMapError(FSRemove(ESPOnStorage(path,full)));
 }
 
 int ESPRename(const char *oldName,const char *newName) {
-    char oldPath[ESP_PATH_SIZE],newPath[ESP_PATH_SIZE];
+    char oldPath[ESP_PATH_SIZE],newPath[ESP_PATH_SIZE],oldFull[ESP_FULL_SIZE],newFull[ESP_FULL_SIZE];
     int error = _StorageName(oldName,oldPath);
     if (error == 0) error = _StorageName(newName,newPath);
     if (error != 0 || strcmp(oldPath,newPath) == 0) return error;
-    return ESPMapError(FSRename(oldPath,newPath));
+    return ESPMapError(FSRename(ESPOnStorage(oldPath,oldFull),ESPOnStorage(newPath,newFull)));
 }
 
 int ESPMakeDirectory(const char *name) {
-    char path[ESP_PATH_SIZE];
+    char path[ESP_PATH_SIZE],full[ESP_FULL_SIZE];
     FSOBJECTINFO info;
     int error = _StorageName(name,path);
     if (error != 0) return error;
-    if (FSStatus(path,&info) == 0) return ESPERR_EXISTS;                            // (FSCreateDirectory() doesn't mind.)
-    return ESPMapError(FSCreateDirectory(path));
+    ESPOnStorage(path,full);
+    if (FSStatus(full,&info) == 0) return ESPERR_EXISTS;                            // (FSCreateDirectory() doesn't mind.)
+    return ESPMapError(FSCreateDirectory(full));
 }
 
 /**
@@ -382,7 +399,8 @@ int ESPStatus(const char *name,FSOBJECTINFO *info) {
         info->size = rom->size;info->date = rom->date;info->time = rom->time;
         return 0;
     }
-    return ESPMapError(FSStatus(path,info));
+    char full[ESP_FULL_SIZE];
+    return ESPMapError(FSStatus(ESPOnStorage(path,full),info));
 }
 
 int ESPChangeDirectory(const char *name) {

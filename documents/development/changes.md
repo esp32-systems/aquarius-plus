@@ -5,6 +5,7 @@ What has changed, newest first ; `git log` has the details.
 ## 28th December 2026 : version 1.4
 
 - **On the SD card, everything is in `/aquarius-plus`** : the ROMs in `/aquarius-plus/system`, which were in `/roms`. It was `/aquarius` for the rest. Move yours, or it won't find them.
+- **On the board, the Aquarius's card is `/aquarius-plus`** : it no longer sees the rest of the SD card. So `/cpm/disk-a.dsk` is `/aquarius-plus/cpm/disk-a.dsk` on the card. Move yours there.
 
 ## 28th December 2026 : version 1.3
 
