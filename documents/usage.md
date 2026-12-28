@@ -145,3 +145,7 @@ control.py put game.aqx /aquarius/             copy a program to the SD card
 control.py type 'RUN "/aquarius/game.aqx"\n'   run it
 control.py shot                                save the display, as shot.png
 ```
+
+## The launcher
+
+On a board with the launcher, which keeps several systems in its flash, **Shift-Pause goes to the launcher's menu**. The machine is stopped at once, as when the board is reset. Without the launcher it does nothing.
