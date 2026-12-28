@@ -2,6 +2,10 @@
 
 What has changed, newest first ; `git log` has the details.
 
+## Not released yet
+
+- **Its directories on the SD card have the same name as the project** : `/aquarius` is now `/aquarius-plus`, and `/roms/aquarius` is `/roms/aquarius-plus`. Rename yours, or it won't find your files.
+
 ## 28th December 2026 : version 1.3
 
 - **Shift-Pause goes to the launcher's menu**, and so does Ctrl-Alt-AltGr with Shift, on a board that has the launcher.

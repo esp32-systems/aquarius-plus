@@ -11,8 +11,8 @@
 #
 #       python3 getroms.py [directory]
 #
-#       The directory is build/roms/aquarius if not given, where the PC's emulator looks as well as in
-#       /roms/aquarius on its storage. "control.py roms" sends them from there to the SD card. Nothing is
+#       The directory is build/roms/aquarius-plus if not given, where the PC's emulator looks as well as in
+#       /roms/aquarius-plus on its storage. "control.py roms" sends them from there to the SD card. Nothing is
 #       written unless all are right. See documents/roms.md.
 #
 #       All but one are in romfs.bin, compressed, as romfsgen.py there makes it. The FPGA's boot ROM is
@@ -20,7 +20,7 @@
 #
 import hashlib,lzma,os,re,struct,sys,urllib.request
 
-TARGET = os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../build/roms/aquarius")
+TARGET = os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../build/roms/aquarius-plus")
 SOURCE = "https://raw.githubusercontent.com/fvdhoef/aquarius-plus/e78f4c0/System/"
 ROMS = {                                                                        # SHA-256 of each
     "fpgarom.bin":"be0cb50e73ad10d3ac16bc238b1a463987178de363d4ce3c63e1a47ad8cffefb",

@@ -164,7 +164,7 @@ static void _WriteWav(bool end) {
  */
 static bool _LoadROMs(void) {
     CTLSetWaiting(true);
-    if (!ROMLoad("aquarius",romFiles,CTLUpdate)) return false;
+    if (!ROMLoad("aquarius-plus",romFiles,CTLUpdate)) return false;
     CTLSetWaiting(false);
     for (int i = 0;i < ROMS;i++) {
         const AQROM rom = { romFiles[i].name,romFiles[i].data,romFiles[i].size,dates[i][0],dates[i][1] };

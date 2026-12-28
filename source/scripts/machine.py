@@ -20,7 +20,7 @@ from control import *
 
 NAME = "the Aquarius+"
 GREETING = "AQPLUSCONTROL"
-ROMS = "aquarius"
+ROMS = "aquarius-plus"
 HAS = "sound network regs load type joy screen menu"
 FRAME_RATE = 60000 / 1001   # 59.94 frames a second
 REGISTERS = ["AF","BC","DE","HL","IX","IY","SP","PC","AF'","BC'","DE'","HL'","I","R","IM","IFF"]

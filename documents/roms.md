@@ -4,11 +4,11 @@ The Aquarius+ needs seven. None is in the repository, or built in.
 
 ## Where they go
 
-**`/roms/aquarius/` on the SD card**, each as a file of its own, with the name it has below. Download them, make the two directories, and put them there. There is nothing to build or join.
+**`/roms/aquarius-plus/` on the SD card**, each as a file of its own, with the name it has below. Download them, make the two directories, and put them there. There is nothing to build or join.
 
 - If any is missing, or is the wrong size, the display lists it. It starts by itself when they are all there.
 - Or fetch them on the PC (below), and send them to a board that is running, even one that is waiting for them : `python3 source/scripts/control.py roms`.
-- **On the PC** the "SD card" is the `-storage` directory, so it is `roms/aquarius/` in that. If they aren't there, `build/roms/aquarius/`, beside the program, is looked in. That is where `getroms.py` puts them.
+- **On the PC** the "SD card" is the `-storage` directory, so it is `roms/aquarius-plus/` in that. If they aren't there, `build/roms/aquarius-plus/`, beside the program, is looked in. That is where `getroms.py` puts them.
 
 ## What is needed
 
@@ -30,7 +30,7 @@ From the Aquarius+'s own project, https://github.com/fvdhoef/aquarius-plus, at c
 python3 source/scripts/getroms.py
 ```
 
-That puts them in `build/roms/aquarius`. It needs the network. It checks every one, and writes nothing if any is wrong. They were compared with those this was made with on 25th December 2026, and are identical. By hand :
+That puts them in `build/roms/aquarius-plus`. It needs the network. It checks every one, and writes nothing if any is wrong. They were compared with those this was made with on 25th December 2026, and are identical. By hand :
 
 - `default.chr`, `latin1b.chr` and `sysrom_s2.bin` are in `System/rom_src/assets`, as they are.
 - `boot.bin`, `sysrom.bin` and `ptplay.bin` are only in `System/rom_src/romfs.bin`, which is compressed (XZ, with a list at the start). They can't just be downloaded, so there is a script.

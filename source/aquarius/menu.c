@@ -287,7 +287,7 @@ static void _Browse(int kind) {
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    if (directory[0] == '\0') strcpy(directory,(FSStatus("/aquarius",&info) == 0 && info.isDirectory) ? "/aquarius" : "/");
+    if (directory[0] == '\0') strcpy(directory,(FSStatus("/aquarius-plus",&info) == 0 && info.isDirectory) ? "/aquarius-plus" : "/");
     browsing = true;choosing = kind;
     _ReadDirectory();
 }
