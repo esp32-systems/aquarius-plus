@@ -4,7 +4,7 @@ What has changed, newest first ; `git log` has the details.
 
 ## Not released yet
 
-- **Its directories on the SD card have the same name as the project** : `/aquarius` is now `/aquarius-plus`, and `/roms/aquarius` is `/roms/aquarius-plus`. Rename yours, or it won't find your files.
+- **On the SD card, everything is in `/aquarius-plus`** : the ROMs in `/aquarius-plus/system`, which were in `/roms`. It was `/aquarius` for the rest. Move yours, or it won't find them.
 
 ## 28th December 2026 : version 1.3
 

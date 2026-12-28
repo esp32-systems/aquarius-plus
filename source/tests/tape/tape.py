@@ -25,11 +25,11 @@ TWO = '10 REM ANOTHER\\n'
 
 def Run(tape,typing,frames,*options):                                           # The storage, afterwards
     d = tempfile.mkdtemp()
-    os.mkdir(os.path.join(d,"roms"));os.symlink(os.path.abspath(sys.argv[1]),os.path.join(d,"roms/aquarius-plus"))
+    os.mkdir(os.path.join(d,"aquarius-plus"));os.symlink(os.path.abspath(sys.argv[1]),os.path.join(d,"aquarius-plus/system"))
     if tape is not None: open(os.path.join(d,"in.caq"),"wb").write(tape)
     subprocess.run([PROGRAM,"-headless","-storage",d,"-speed","0","-frames",str(frames),"-type",typing] + list(options) +
                    (["-tape","/in.caq"] if tape is not None else []),env = ENV,capture_output = True,timeout = 60)
-    return {n : open(os.path.join(d,n),"rb").read() for n in os.listdir(d) if n != "roms"}
+    return {n : open(os.path.join(d,n),"rb").read() for n in os.listdir(d) if n != "aquarius-plus"}
 
 one = Run(None,ONE + 'CSAVE "ABC"\\n\\n',3500).get("ABC.caq",b"")
 two = Run(one,TWO + 'CSAVE "DEF"\\n\\n',2600).get("in.caq",b"")

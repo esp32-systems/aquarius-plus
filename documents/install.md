@@ -56,7 +56,7 @@ Espressif, who make the board's processor, have a web page called esptool-js tha
 
 ### Adding the ROMs
 
-Put the board's SD card in your PC. Create a folder on it called `roms`, and inside that a folder called `aquarius`. Copy the seven ROM files into the `aquarius` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `aquarius-plus`, and inside that a folder called `system`. Copy the seven ROM files into the `system` folder, then put the card back in the board and restart it.
 
 If a ROM is missing, the screen tells you which one.
 
@@ -85,7 +85,7 @@ sudo usermod -aG dialout $USER
 There is nothing to install: the emulator runs from its own folder.
 
 1. Unpack the Windows download into a folder, such as `C:\aquarius`. Keep `aquarius.exe` and `SDL3.dll` together, as the program needs both.
-2. In that folder, create a folder called `roms`, and inside that a folder called `aquarius`.
+2. In that folder, create a folder called `roms`, and inside that a folder called `aquarius-plus`.
 3. Copy the seven ROM files into it. You should now have:
 
    ```
