@@ -37,6 +37,7 @@ static bool _KeyPressed(uint8_t code,uint8_t modifiers) {
     const bool ctrl = (modifiers & ANY_CTRL) != 0;
     if (MENKey(code)) return true;
     #ifdef CPU_DEBUGGER
+    DBGKeyPressed(code);
     if (DBGIsStopped()) return false;                                               // They are the debugger's.
     #endif
     if (ctrl && code == KEY_ESC) { resetWanted = true;return true; }

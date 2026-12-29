@@ -190,7 +190,7 @@ void AQSetKeyFilter(bool (*filter)(uint8_t usbCode,uint8_t modifiers)) { keyFilt
  */
 static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     #ifdef CPU_DEBUGGER
-    if (isDown && DBGIsStopped()) return;                                           // It is the debugger's.
+    if (isDown && DBGIsStopped()) { DBGKeyPressed(code);return; }                   // It is the debugger's.
     #endif
     if (isDown && keyFilter != NULL && keyFilter(code,modifiers)) return;           // It is the application's.
     if (AQControllerKey(code,isDown)) return;                                       // It is the hand controller's.
