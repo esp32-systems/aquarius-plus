@@ -2,14 +2,12 @@
 
 What has changed, newest first ; `git log` has the details.
 
-## Since version 1.4
+## 29th December 2026 : version 1.4
 
+- **On the SD card, the ROMs go in `/systems/roms/aquarius-plus`**, which were in `/roms`. **Everything else is in `/aquarius-plus`**, which was `/aquarius`. Move yours, or it won't find them.
 - **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
-
-## 28th December 2026 : version 1.4
-
-- **On the SD card, everything is in `/aquarius-plus`** : the ROMs in `/aquarius-plus/system`, which were in `/roms`. It was `/aquarius` for the rest. Move yours, or it won't find them.
 - **On the board, the Aquarius's card is `/aquarius-plus`** : it no longer sees the rest of the SD card. So `/cpm/disk-a.dsk` is `/aquarius-plus/cpm/disk-a.dsk` on the card. Move yours there.
+- **The lists of files show everything.** What can't be used here is grey, after the rest.
 
 ## 28th December 2026 : version 1.3
 

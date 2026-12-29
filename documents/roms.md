@@ -4,11 +4,11 @@ The Aquarius+ needs seven. None is in the repository, or built in.
 
 ## Where they go
 
-**`/aquarius-plus/system/` on the SD card**, each as a file of its own, with the name it has below. Download them, make the two directories, and put them there. There is nothing to build or join.
+**`/systems/roms/aquarius-plus/` on the SD card**, each as a file of its own, with the name it has below. Download them, make the two directories, and put them there. There is nothing to build or join.
 
 - If any is missing, or is the wrong size, the display lists it. It starts by itself when they are all there.
 - Or fetch them on the PC (below), and send them to a board that is running, even one that is waiting for them : `python3 source/scripts/control.py roms`.
-- **On the PC** the "SD card" is the `-storage` directory, so it is `aquarius-plus/system/` in that. If they aren't there, `build/roms/aquarius-plus/`, beside the program, is looked in. That is where `getroms.py` puts them.
+- **On the PC** the "SD card" is the `-storage` directory, so it is `systems/roms/aquarius-plus/` in that. If they aren't there, `build/roms/aquarius-plus/`, beside the program, is looked in. That is where `getroms.py` puts them.
 
 ## What is needed
 
