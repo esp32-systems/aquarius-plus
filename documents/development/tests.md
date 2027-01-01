@@ -7,7 +7,7 @@ Python 3 programs, in `source/scripts`, run on the PC.
 | [control.py](../control.md) | Controls the emulator, on the board or the PC |
 | `boardlog.py [seconds] [-n]` | Restarts the board, and shows its log for a time (10 seconds). `-n` : without restarting it |
 | `getroms.py [directory]` | Gets the ROMs from the Aquarius+'s project, and checks them : [roms.md](../roms.md) |
-| `z80gen.py <directory>` | Makes the Z80's instructions, `source/components/z80/src/z80_*.h`. Run it after changing it |
+| `z80gen.py <directory>` | Makes the Z80's instructions, `source/shared/parts/z80/src/z80_*.h`. Run it after changing it |
 
 `control.py` and `boardlog.py` need pyserial (`pip install pyserial`) for the board.
 
