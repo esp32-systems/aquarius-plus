@@ -14,7 +14,7 @@ This is an emulator for the [Aquarius+](https://github.com/fvdhoef/aquarius-plus
 | **The network** | `http://`, `https://` and `tcp://` addresses open as files, over the board's Ethernet. |
 | **Controllers** | USB gamepads are the hand controllers, or the keyboard can be. Programs can read the gamepads and a USB mouse. |
 | **Cartridges** | From the menu, or with `RUN` : 8K, 16K, and up to 64K. |
-| **The menu** | Print Screen : resetting, speed, video, controllers, the network, cartridges, saving the text screen. |
+| **The menu** | Ctrl-F11 : resetting, speed, video, controllers, the network, cartridges, saving the text screen. |
 | **The debugger** | Scroll Lock, on the board and the PC : registers, code, memory, stepping and a breakpoint. |
 | **`control.py`** | Controls either from the PC : files, typing, the screen, memory, pictures, measuring. |
 

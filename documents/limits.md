@@ -25,7 +25,7 @@ A program that writes to the video memory all the time, while everything is show
 
 ## Differences
 
-- Print Screen is the emulator's menu, and Scroll Lock its debugger, so programs don't see them.
+- Ctrl-F11 is the emulator's menu, and Scroll Lock its debugger, so programs don't see them.
 - The first screen is skipped unless the menu says otherwise. Then Ctrl-C there, a warm start, isn't possible.
 - The cartridge isn't remembered when the board is turned off.
 - A `tcp://` address where nobody is listening fails when it is opened. The real one opens it, and fails when it is read.

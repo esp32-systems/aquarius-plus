@@ -9,16 +9,16 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Print Screen opens it, over the Aquarius+'s display, and the Aquarius+ stops (and is
+//      Ctrl-F11 opens it, over the Aquarius+'s display, and the Aquarius+ stops (and is
 //      silent) while it is open.
 //
 //          Up, down                        Move
 //          Return                          Do what is chosen, or change it
 //          Left, right                     Change it
-//          Print Screen, or Escape         Close it
+//          Ctrl-F11, or Escape         Close it
 //
 //      Keys come from the keyboard's handler, so the Aquarius+ sees none that are pressed while
-//      it is open, nor Print Screen at any time. It is drawn with the debugger's font, as the other emulators' are.
+//      it is open, nor Ctrl-F11 at any time. It is drawn with the debugger's font, as the other emulators' are.
 //      The commit the emulator was built from (commit.cmake) is in the frame, bottom right.
 //
 
@@ -461,7 +461,7 @@ int MENGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected
  * @return     true if it was for the menu, and the Aquarius+ shouldn't have it.
  */
 bool MENKey(uint8_t code) {
-    if (code == KEY_SYSRQ) {
+    if (code == KEY_MENU) {
         if (open) MENClose(); else MENOpen();
         return true;
     }

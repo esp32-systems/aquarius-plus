@@ -46,7 +46,7 @@ def Menu():                                                                     
 
 def Open(item = None):                                                          # Open it, and go to an item
     if Menu() is None:
-        Press("print")
+        Press("ctrl+f11")
     for i in range(20):
         row,text = Menu()
         if item is None or text[row].strip().startswith(item):
@@ -63,7 +63,7 @@ def Frames():
 def Resets():
     link.Command("RESET","1");link.Command("RESUME")
     Check("closed",Menu(),None)
-    Press("print")
+    Press("ctrl+f11")
     Check("open",Menu() is not None,True)
     a = Frames();time.sleep(0.3)
     Check("the machine is stopped",Frames(),a)
@@ -74,11 +74,11 @@ def Resets():
     Check("ESC closes it",Menu(),None)
     time.sleep(0.2)
     Check("the machine runs",Frames() > a,True)
-    Press("print");Press("print")
-    Check("Print Screen closes it",Menu(),None)
+    Press("ctrl+f11");Press("ctrl+f11")
+    Check("Ctrl-F11 closes it",Menu(),None)
     control.WaitScreen(link,"RETURN key",15)
-    link.Command("PAUSE");link.Command("OUT","FA","0");Press("print")
-    link.Command("KEYS","0",control.Hex(bytes([control.KEYS["z"],control.KEYS["print"]])))
+    link.Command("PAUSE");link.Command("OUT","FA","0");Press("ctrl+f11")
+    link.Command("KEYS","0",control.Hex(bytes([control.KEYS["z"],control.KEYS["x"]])))
     Check("its keys aren't seen",(link.Command("IN","FEFF"),link.Command("IN","DFFF"),link.Command("IN","BFFF"),link.Command("IN","FA")),("FF","FF","FF","00"))
     link.Command("KEYS","0");link.Command("RESUME")
     Open("Skip");Press("return","esc")                                          # (So that it waits at the first screen)
