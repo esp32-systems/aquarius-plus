@@ -12,7 +12,7 @@
 C = ../../components
 BUILD = build
 SOURCES = sound.c $(C)/ay8910/src/ay8910.c $(C)/aquarius/src/aquarius_sound.c
-INCLUDES = -DRUNTIME $(patsubst %,-I%,$(wildcard $(C)/*/include)) -I../../runtime/include
+INCLUDES = -DRUNTIME $(patsubst %,-I%,$(wildcard $(C)/*/include)) $(patsubst %,-I%,$(wildcard ../../shared/systems/*/include ../../shared/parts/*/include)) -I../../shared/runtime/include
 
 test: $(BUILD)/sound
 	$(BUILD)/sound $(PARTS)
