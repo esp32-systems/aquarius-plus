@@ -50,7 +50,7 @@ Everything else is the owner's, from other projects, except :
 
 | | |
 | --- | --- |
-| `components/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 (`LICENSE.lt8912b`) |
+| `source/shared/systems/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 (`LICENSE.lt8912b`) |
 | `components/z80/debugger/debugger_font.c` | The font, from the Neo6502 firmware, MIT |
 | TinyUSB, ESP-IDF, esp_codec_dev | Downloaded when building, not kept here |
 
