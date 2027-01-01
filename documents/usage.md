@@ -32,6 +32,8 @@ build/aquarius -storage mycard
 
 | Option | Does |
 | --- | --- |
+| `<file>` | Start this file, from anywhere on the PC. It can be before or after the options |
+| `-start <file>` | Start one that is on the storage |
 | `-storage <dir>` | The directory used as the SD card : the current one if not given |
 | `-speed <n>` | Run at n times the speed, 1 to 16 ; 0 is Turbo |
 | `-type <text>` | Type text, as programs want keys. `\n` is RETURN |
