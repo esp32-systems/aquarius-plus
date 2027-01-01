@@ -64,7 +64,7 @@ It takes about half a minute, or longer the first time. The port is `/dev/ttyACM
 
 ```
 DIR                             what is on the card
-CD "/software/aquarius-plus/JetPac"              go into a directory
+CD "/JetPac"                    go into a directory : / is /software/aquarius-plus on the board's card, and the whole storage on the PC
 RUN "Jetpac.baq"                load and run : BASIC, .aqx programs and .rom cartridges
 SAVE "MINE.BAS"                 save the program
 LOAD "http://address/file"      from the network
