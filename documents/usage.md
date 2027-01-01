@@ -62,7 +62,7 @@ It takes about half a minute, or longer the first time. The port is `/dev/ttyACM
 
 ```
 DIR                             what is on the card
-CD "/aquarius-plus/JetPac"              go into a directory
+CD "/software/aquarius-plus/JetPac"              go into a directory
 RUN "Jetpac.baq"                load and run : BASIC, .aqx programs and .rom cartridges
 SAVE "MINE.BAS"                 save the program
 LOAD "http://address/file"      from the network
@@ -95,14 +95,14 @@ Print Screen opens it, and the Aquarius+ stops while it is open. The cursor keys
 | Mouse speed | How much the mouse's movement is divided by |
 | Network | Its address, or what is wrong. Return turns it off or on |
 | Time zone | For the clock, which the board sets from the network |
-| Run a program | Choose a `.baq`, `.aqx` or `.bas` file. The Aquarius+ is turned off and on, and it is run in its own directory. It starts looking in `/aquarius-plus`, and a letter goes to the first name that starts with it |
+| Run a program | Choose a `.baq`, `.aqx` or `.bas` file. The Aquarius+ is turned off and on, and it is run in its own directory. It starts looking in `/software/aquarius-plus`, and a letter goes to the first name that starts with it |
 | Tape | Choose a `.caq` file, or none. Then `CLOAD`, and RETURN when it says to press PLAY. `CSAVE "NAME"` adds to the tape, or makes `NAME.caq` if there is none in |
 | Rewind it | How far along the tape is. RETURN goes back to its start |
 | Tapes load | Fast (flat out while a tape is read), or at the real speed |
 | Cartridge | Choose a `.rom` or `.bin` file, or none. The Aquarius+ starts again with it |
 | Save the text screen | As `screenshot.scr`, which `LOAD SCREEN` reads |
 
-The settings are kept in `/aquarius-plus/aquarius.cfg` on the card, or `aquarius.cfg` on the PC. The cartridge isn't.
+The settings are kept in `/software/aquarius-plus/aquarius.cfg` on the card, or `aquarius.cfg` on the PC. The cartridge isn't.
 
 ### Gamepads and the mouse
 
@@ -141,8 +141,8 @@ The first two USB gamepads are the two hand controllers : the stick or D-pad is 
 `source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
 
 ```
-control.py put game.aqx /aquarius-plus/             copy a program to the SD card
-control.py type 'RUN "/aquarius-plus/game.aqx"\n'   run it
+control.py put game.aqx /software/aquarius-plus/             copy a program to the SD card
+control.py type 'RUN "/software/aquarius-plus/game.aqx"\n'   run it
 control.py shot                                save the display, as shot.png
 ```
 

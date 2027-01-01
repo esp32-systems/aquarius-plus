@@ -164,7 +164,7 @@ static void _ChangeTiming(int direction) {
 //
 static void _Screenshot(void) {
     static uint8_t data[4096 + 33];
-    char name[32];
+    char name[64];
     FSOBJECTINFO info;
     int size = 0,n = 1;
     uint8_t control = AQVGetControl(),chosen = AQVReadPort(PORT_PALSEL);
@@ -183,12 +183,12 @@ static void _Screenshot(void) {
     AQVWritePort(PORT_PALSEL,chosen);
     data[size++] = control & (AQV_80_COLUMNS | AQV_REMAP_BORDER | AQV_TEXT);
 
-    strcpy(name,"/screenshot.scr");
-    while (FSStatus(name,&info) == 0) snprintf(name,sizeof(name),"/screenshot%d.scr",++n);
+    strcpy(name,ESP_HOME "/screenshot.scr");
+    while (FSStatus(name,&info) == 0) snprintf(name,sizeof(name),ESP_HOME "/screenshot%d.scr",++n);
     int32_t h = FSOpenMode(name,FSMODE_WRITE | FSMODE_NEW);
     bool ok = h >= 0 && FSWrite(h,data,size) == size;
     if (h >= 0 && FSClose(h) < 0) ok = false;
-    if (ok) _Say("Saved as %s",name + 1); else _Say("It can't be saved");
+    if (ok) _Say("Saved as %s",strrchr(name,'/') + 1); else _Say("It can't be saved");
 }
 
 //
@@ -301,7 +301,7 @@ static void _Browse(int kind) {
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    if (directory[0] == '\0') strcpy(directory,(FSStatus("/aquarius-plus",&info) == 0 && info.isDirectory) ? "/aquarius-plus" : "/");
+    if (directory[0] == '\0') strcpy(directory,(FSStatus("/software/aquarius-plus",&info) == 0 && info.isDirectory) ? "/software/aquarius-plus" : "/");
     browsing = true;choosing = kind;
     _ReadDirectory();
 }

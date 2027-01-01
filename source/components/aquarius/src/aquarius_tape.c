@@ -126,7 +126,7 @@ static void _NameIt(int start) {
         if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '_') name[length++] = c;
     }
     name[length] = '\0';
-    const char *directory = (FSStatus("/aquarius-plus",&info) == 0 && info.isDirectory) ? "/aquarius-plus" : "";
+    const char *directory = (FSStatus("/software/aquarius-plus",&info) == 0 && info.isDirectory) ? "/software/aquarius-plus" : "";
     snprintf(tapeName,sizeof(tapeName),"%s/%s.caq",directory,length == 0 ? "tape" : name);
     for (int n = 2;n < 1000 && FSStatus(tapeName,&info) == 0;n++) {
         snprintf(tapeName,sizeof(tapeName),"%s/%s-%d.caq",directory,length == 0 ? "tape" : name,n);

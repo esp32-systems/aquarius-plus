@@ -20,7 +20,7 @@
 #ifdef RUNTIME
 #define ESP_HOME            ""                                                      // The Aquarius's card is the PC's storage directory,
 #else
-#define ESP_HOME            "/aquarius-plus"                                        // or this directory of the board's SD card.
+#define ESP_HOME            "/software/aquarius-plus"                               // or this directory of the board's SD card.
 #endif
 
 bool ESPInitialise(const AQROM *roms);                                                           // false : there is no memory
